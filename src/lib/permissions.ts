@@ -1,0 +1,27 @@
+/** Qué pantallas puede abrir cada rol. Es la fuente única: el menú, las pantallas y el inicio la usan. */
+export type ScreenId =
+  | 'inicio' | 'carta' | 'salon' | 'caja' | 'cocina' | 'inventario' | 'ventas' | 'gastos' | 'reportes'
+  | 'marketing' | 'equipo' | 'horas' | 'abiertos' | 'perfil';
+
+const ALL: ScreenId[] = ['inicio', 'carta', 'salon', 'caja', 'cocina', 'inventario', 'ventas', 'gastos', 'reportes', 'marketing', 'equipo', 'horas', 'abiertos', 'perfil'];
+
+export const SCREENS_BY_ROLE: Record<string, ScreenId[]> = {
+  owner: ALL,
+  manager: ALL,
+  cashier: ['inicio', 'carta', 'salon', 'caja', 'abiertos', 'perfil'],
+  waiter: ['inicio', 'carta', 'salon', 'cocina', 'perfil'],
+  kitchen: ['inicio', 'cocina', 'inventario', 'perfil'],
+  inventory: ['inicio', 'inventario', 'perfil'],
+  marketing: ['inicio', 'marketing', 'perfil'],
+  auditor: ['inicio', 'perfil'],
+};
+
+/** Sin perfil cargado (o con un rol desconocido) solo se permite lo mínimo. */
+export const canOpen = (role: string | null | undefined, screen: ScreenId): boolean =>
+  (SCREENS_BY_ROLE[role ?? ''] ?? ['inicio', 'perfil']).includes(screen);
+
+/** Cifras generales de dinero (ventas, pagos, por cobrar): solo propietario y gerente. */
+export const canSeeMoneyFigures = (role: string | null | undefined): boolean => role === 'owner' || role === 'manager';
+
+/** Solo ver el tablero de cocina, sin avanzar pedidos. */
+export const kitchenViewOnly = (role: string | null | undefined): boolean => role === 'waiter';

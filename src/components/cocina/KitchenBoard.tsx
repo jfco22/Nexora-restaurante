@@ -35,7 +35,7 @@ const ticketSteps = (ticket: KitchenTicket): { label: string; done: boolean }[] 
   ];
 };
 
-export function KitchenBoard() {
+export function KitchenBoard({ readOnly = false }: { readOnly?: boolean }) {
   const [tickets, setTickets] = useState<KitchenTicket[]>([]);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -82,7 +82,7 @@ export function KitchenBoard() {
             </div>
             {column.items.length === 0
               ? <p className="kitchen-empty">Sin tickets</p>
-              : column.items.map((ticket: KitchenTicket) => <KitchenTicketCard key={ticket.id} ticket={ticket} onAdvance={advance} />)}
+              : column.items.map((ticket: KitchenTicket) => <KitchenTicketCard key={ticket.id} ticket={ticket} onAdvance={readOnly ? undefined : advance} />)}
           </section>
         ))}
       </div>
@@ -90,7 +90,7 @@ export function KitchenBoard() {
   );
 }
 
-function KitchenTicketCard({ ticket, onAdvance }: { ticket: KitchenTicket; onAdvance: (ticket: KitchenTicket) => Promise<void> }) {
+function KitchenTicketCard({ ticket, onAdvance }: { ticket: KitchenTicket; onAdvance?: (ticket: KitchenTicket) => Promise<void> }) {
   const minutes = elapsedMinutes(ticket.created_at);
   const steps = ticketSteps(ticket);
   return (
@@ -116,10 +116,10 @@ function KitchenTicketCard({ ticket, onAdvance }: { ticket: KitchenTicket; onAdv
           </li>
         ))}
       </ol>
-      <button className="kitchen-action-button" type="button" onClick={() => void onAdvance(ticket)}>
+      {onAdvance && <button className="kitchen-action-button" type="button" onClick={() => void onAdvance(ticket)}>
         {ticket.status === 'submitted' ? <ChefHat size={14} /> : ticket.status === 'accepted' ? <Flame size={14} /> : <PackageCheck size={14} />}
         {actionLabels[ticket.status]}
-      </button>
+      </button>}
     </article>
   );
 }

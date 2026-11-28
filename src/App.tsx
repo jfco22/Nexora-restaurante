@@ -29,6 +29,7 @@ import {
   X,
   Banknote,
 } from 'lucide-react';
+import { canOpen, canSeeMoneyFigures, kitchenViewOnly, type ScreenId } from '@/lib/permissions';
 import { OPENED_FROM_RECOVERY_LINK, RECOVERY_LINK_PROBLEM, supabase } from '@/lib/supabase';
 import { formatCurrency } from '@/lib/format';
 import { SalonView } from '@/components/salon/SalonView';
@@ -308,6 +309,9 @@ function App() {
     if (tracking.status === 'not_authorized') return <DeviceGate onRetry={tracking.recheck} onSignOut={() => void signOutNow()} />;
   }
 
+  const can = (screen: ScreenId): boolean => canOpen(profile?.role, screen);
+  const shownView: View = can(view as ScreenId) ? view : 'inicio';
+
   return (
     <div className="app-layout">
       {navOpen && <div className="nav-backdrop" onClick={() => setNavOpen(false)} aria-hidden="true" />}
@@ -324,25 +328,25 @@ function App() {
 
         <nav className="main-nav" aria-label="Navegación principal" onClick={() => setNavOpen(false)}>
           <p className="nav-label">Operación</p>
-          <NavButton icon={<LayoutDashboard size={17} />} label="Inicio" active={view === 'inicio'} onClick={() => setView('inicio')} />
-          <NavButton icon={<ReceiptText size={17} />} label="Pedidos" active={false} onClick={() => setView('carta')} />
-          <NavButton icon={<Utensils size={17} />} label="Salón" active={view === 'salon'} onClick={() => setView('salon')} />
-          <NavButton icon={<Banknote size={17} />} label="Caja" active={view === 'caja'} onClick={() => setView('caja')} />
-          {profile && MANAGING_ROLES.includes(profile.role) && <NavButton icon={<ReceiptText size={17} />} label="Ventas" active={view === 'ventas'} onClick={() => setView('ventas')} />}
-          <NavButton icon={<Clock3 size={17} />} label="Cocina" badge={kitchenCount} active={view === 'cocina'} onClick={() => setView('cocina')} />
-          <NavButton icon={<ShoppingBag size={17} />} label="Despacho" active={false} onClick={() => setView('carta')} />
-          <NavButton icon={<BookOpen size={17} />} label="Reservas" active={false} onClick={() => setView('salon')} />
-          <p className="nav-label">Catálogo</p>
-          <NavButton icon={<MenuIcon size={17} />} label="Carta" active={view === 'carta'} onClick={() => setView('carta')} />
-          <NavButton icon={<Boxes size={17} />} label="Inventario" active={view === 'inventario'} onClick={() => setView('inventario')} />
-          <p className="nav-label">Relaciones</p>
-          {profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'marketing') && <NavButton icon={<Megaphone size={17} />} label="Marketing" active={view === 'marketing'} onClick={() => setView('marketing')} />}
-          <NavButton icon={<Users size={17} />} label="Clientes" active={false} onClick={() => setView('inicio')} />
+          {can('inicio') && <NavButton icon={<LayoutDashboard size={17} />} label="Inicio" active={view === 'inicio'} onClick={() => setView('inicio')} />}
+          {can('carta') && <NavButton icon={<ReceiptText size={17} />} label="Pedidos" active={false} onClick={() => setView('carta')} />}
+          {can('salon') && <NavButton icon={<Utensils size={17} />} label="Salón" active={view === 'salon'} onClick={() => setView('salon')} />}
+          {can('caja') && <NavButton icon={<Banknote size={17} />} label="Caja" active={view === 'caja'} onClick={() => setView('caja')} />}
+          {can('ventas') && <NavButton icon={<ReceiptText size={17} />} label="Ventas" active={view === 'ventas'} onClick={() => setView('ventas')} />}
+          {can('cocina') && <NavButton icon={<Clock3 size={17} />} label="Cocina" badge={kitchenCount} active={view === 'cocina'} onClick={() => setView('cocina')} />}
+          {can('carta') && <NavButton icon={<ShoppingBag size={17} />} label="Despacho" active={false} onClick={() => setView('carta')} />}
+          {can('salon') && <NavButton icon={<BookOpen size={17} />} label="Reservas" active={false} onClick={() => setView('salon')} />}
+          {(can('carta') || can('inventario')) && <p className="nav-label">Catálogo</p>}
+          {can('carta') && <NavButton icon={<MenuIcon size={17} />} label="Carta" active={view === 'carta'} onClick={() => setView('carta')} />}
+          {can('inventario') && <NavButton icon={<Boxes size={17} />} label="Inventario" active={view === 'inventario'} onClick={() => setView('inventario')} />}
+          {(can('marketing') || can('equipo')) && <p className="nav-label">Relaciones</p>}
+          {can('marketing') && <NavButton icon={<Megaphone size={17} />} label="Marketing" active={view === 'marketing'} onClick={() => setView('marketing')} />}
+          {can('equipo') && <NavButton icon={<Users size={17} />} label="Clientes" active={false} onClick={() => setView('inicio')} />}
           <p className="nav-label">Administración</p>
-          {profile && MANAGING_ROLES.includes(profile.role) && <NavButton icon={<Users size={17} />} label="Equipo" active={view === 'equipo'} onClick={() => setView('equipo')} />}
-          {profile && MANAGING_ROLES.includes(profile.role) && <NavButton icon={<Clock3 size={17} />} label="Horas" active={view === 'horas'} onClick={() => setView('horas')} />}
-          {profile && MANAGING_ROLES.includes(profile.role) && <NavButton icon={<WalletCards size={17} />} label="Compras y gastos" active={view === 'gastos'} onClick={() => setView('gastos')} />}
-          {profile && MANAGING_ROLES.includes(profile.role) && <NavButton icon={<BarChart3 size={17} />} label="Reportes" active={view === 'reportes'} onClick={() => setView('reportes')} />}
+          {can('equipo') && <NavButton icon={<Users size={17} />} label="Equipo" active={view === 'equipo'} onClick={() => setView('equipo')} />}
+          {can('horas') && <NavButton icon={<Clock3 size={17} />} label="Horas" active={view === 'horas'} onClick={() => setView('horas')} />}
+          {can('gastos') && <NavButton icon={<WalletCards size={17} />} label="Compras y gastos" active={view === 'gastos'} onClick={() => setView('gastos')} />}
+          {can('reportes') && <NavButton icon={<BarChart3 size={17} />} label="Reportes" active={view === 'reportes'} onClick={() => setView('reportes')} />}
           <NavButton icon={<Users size={17} />} label="Mi perfil" active={view === 'perfil'} onClick={() => setView('perfil')} />
         </nav>
 
@@ -359,24 +363,24 @@ function App() {
           <div className="topbar-actions"><button className="icon-button" type="button" aria-label="Notificaciones"><Bell size={18} /></button><span className="language">ES</span><span className="avatar">{(profile?.display_name?.slice(0, 2) ?? 'MA').toUpperCase()}</span></div>
         </header>
 
-        {view === 'inicio' && <Dashboard profile={profile} onNavigate={(nextView: View) => setView(nextView)} />}
-        {view === 'salon' && <SalonView />}
-        {view === 'caja' && <CashierOrders />}
-        {view === 'cocina' && <KitchenBoard />}
-        {view === 'inventario' && <InventoryView onImport={() => setImportOpen(true)} canManage={Boolean(profile && MANAGING_ROLES.includes(profile.role))} isKitchen={profile?.role === 'kitchen'} canSeeAlerts={Boolean(profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'kitchen' || profile.role === 'inventory'))} />}
+        {shownView === 'inicio' && <Dashboard profile={profile} onNavigate={(nextView: View) => setView(nextView)} />}
+        {shownView === 'salon' && <SalonView />}
+        {shownView === 'caja' && <CashierOrders />}
+        {shownView === 'cocina' && <KitchenBoard readOnly={kitchenViewOnly(profile?.role)} />}
+        {shownView === 'inventario' && <InventoryView onImport={() => setImportOpen(true)} canManage={Boolean(profile && MANAGING_ROLES.includes(profile.role))} isKitchen={profile?.role === 'kitchen'} canSeeAlerts={Boolean(profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'kitchen' || profile.role === 'inventory'))} />}
         {importOpen && <InventoryImportDialog onClose={() => setImportOpen(false)} onImported={() => { setImportOpen(false); setView('inventario'); }} />}
         {menuImportOpen && profile && MANAGING_ROLES.includes(profile.role) && <MenuImportExportDialog onClose={() => setMenuImportOpen(false)} onImported={() => void loadCatalog()} />}
-        {view === 'equipo' && session && profile && MANAGING_ROLES.includes(profile.role) && <TeamView currentUserId={session.user.id} callerRole={profile.role} />}
-        {view === 'horas' && profile && MANAGING_ROLES.includes(profile.role) && <HoursView tracking={tracking} />}
-        {view === 'ventas' && profile && MANAGING_ROLES.includes(profile.role) && <SalesView />}
-        {view === 'gastos' && profile && MANAGING_ROLES.includes(profile.role) && <PurchasesExpensesView />}
-        {view === 'reportes' && profile && MANAGING_ROLES.includes(profile.role) && <ReportsView onOpenSales={() => setView('ventas')} />}
-        {view === 'abiertos' && <OpenOrdersView canManage={Boolean(profile && MANAGING_ROLES.includes(profile.role))} onOpenCaja={() => setView('caja')} onOpenKitchen={() => setView('cocina')} onOpenSalon={() => setView('salon')} onChanged={() => void 0} />}
-        {view === 'marketing' && profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'marketing') && <MarketingView canApprove={MANAGING_ROLES.includes(profile.role)} />}
-        {view === 'perfil' && <ProfileScreen profile={profile} session={session} onProfileUpdated={setProfile} onSignOut={signOutNow} />}
+        {shownView === 'equipo' && session && profile && MANAGING_ROLES.includes(profile.role) && <TeamView currentUserId={session.user.id} callerRole={profile.role} />}
+        {shownView === 'horas' && profile && MANAGING_ROLES.includes(profile.role) && <HoursView tracking={tracking} />}
+        {shownView === 'ventas' && profile && MANAGING_ROLES.includes(profile.role) && <SalesView />}
+        {shownView === 'gastos' && profile && MANAGING_ROLES.includes(profile.role) && <PurchasesExpensesView />}
+        {shownView === 'reportes' && profile && MANAGING_ROLES.includes(profile.role) && <ReportsView onOpenSales={() => setView('ventas')} />}
+        {shownView === 'abiertos' && <OpenOrdersView canManage={Boolean(profile && MANAGING_ROLES.includes(profile.role))} onOpenCaja={() => setView('caja')} onOpenKitchen={() => setView('cocina')} onOpenSalon={() => setView('salon')} onChanged={() => void 0} />}
+        {shownView === 'marketing' && profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'marketing') && <MarketingView canApprove={MANAGING_ROLES.includes(profile.role)} />}
+        {shownView === 'perfil' && <ProfileScreen profile={profile} session={session} onProfileUpdated={setProfile} onSignOut={signOutNow} />}
         <OfflineStatusBar online={online} sales={offlineSales.sales} syncing={offlineSales.syncing} onSync={() => void offlineSales.syncNow()} onDiscard={(clientId: string) => { removeSale(clientId); offlineSales.refresh(); }} />
         {dataError && <div className="data-notice" role="alert">{dataError}</div>}
-        {view === 'carta' && <MenuOrders products={products} options={productOptions} cart={cart} cartCount={cartCount} cartTotal={cartTotal} category={category} filteredProducts={filteredProducts} orderMessage={orderMessage} onCategoryChange={setCategory} onSearchChange={setSearch} onUpdateCart={updateCart} onSubmitOrder={() => void submitOrder(cart)} onImportMenu={profile && MANAGING_ROLES.includes(profile.role) ? () => setMenuImportOpen(true) : undefined} offlineSale={!online ? submitOfflineSale : undefined} />}
+        {shownView === 'carta' && <MenuOrders products={products} options={productOptions} cart={cart} cartCount={cartCount} cartTotal={cartTotal} category={category} filteredProducts={filteredProducts} orderMessage={orderMessage} onCategoryChange={setCategory} onSearchChange={setSearch} onUpdateCart={updateCart} onSubmitOrder={() => void submitOrder(cart)} onImportMenu={profile && MANAGING_ROLES.includes(profile.role) ? () => setMenuImportOpen(true) : undefined} offlineSale={!online ? submitOfflineSale : undefined} />}
       </main>
     </div>
   );
@@ -394,7 +398,7 @@ const cop = (value: number): string => formatCurrency(value);
 
 function Dashboard({ profile, onNavigate }: DashboardProps) {
   const displayName = profile?.display_name ?? 'Usuario';
-  const canSeeSales = Boolean(profile && MANAGING_ROLES.includes(profile.role));
+  const canSeeSales = canSeeMoneyFigures(profile?.role);
   const { data, loaded, reload } = useDashboardData();
   const [stale, setStale] = useState<{ name: string }[]>([]);
   useEffect(() => {
@@ -417,16 +421,16 @@ function Dashboard({ profile, onNavigate }: DashboardProps) {
     <div className="page-wrap">
       <div className="page-heading"><div><p className="eyebrow">{today}</p><h1>{greetingForHour()}, {displayName}</h1><p className="muted">Esto es lo que está pasando en tu restaurante hoy.</p></div><button className="outline-button" type="button" onClick={reload}><BarChart3 size={16} /> Actualizar</button></div>
       {loaded && !data && <div className="data-notice" role="alert">No pudimos cargar las cifras del día. Revisa la conexión e inténtalo de nuevo.</div>}
-      <section className="metric-grid">
+      {canSeeSales && <section className="metric-grid">
          <Metric onClick={canSeeSales ? () => onNavigate('ventas') : undefined} label="Ventas hoy" value={cop(data?.salesToday ?? 0)} detail={data && data.paymentsToday > 0 ? `${data.paymentsToday} pagos · ticket ${cop(ticket)}` : 'Aún no hay ventas hoy'} trend="Hoy" />
          <Metric onClick={canSeeSales ? () => onNavigate('ventas') : undefined} label="Ventas del mes" value={cop(data?.salesMonth ?? 0)} detail="Pagos recibidos este mes" trend="Mes" />
         <Metric onClick={() => onNavigate('abiertos')} label="Pendiente por cobrar" value={cop(data?.pendingToCollect ?? 0)} detail={data && data.pendingToCollect > 0 ? `${data.pendingCount} ${data.pendingCount === 1 ? 'pedido sin pagar' : 'pedidos sin pagar'} · toca para ver` : 'Al día · nada sin cobrar'} trend={data && data.pendingToCollect > 0 ? 'Por cobrar' : 'Al día'} positive={!data || data.pendingToCollect === 0} />
         <Metric onClick={() => onNavigate('abiertos')} label="Pedidos abiertos" value={String(data?.openOrders ?? 0)} detail={data && data.openOrders > 0 ? 'Toca para ver cuáles son' : 'Ninguno en curso'} trend="Ahora" />
-      </section>
-      <section className="dashboard-grid">
+      </section>}
+      {canSeeSales && <section className="dashboard-grid">
         <div className="panel chart-panel"><div className="panel-heading"><div><h2>Ventas últimos 7 días</h2><p className="muted">{data && data.days.some((day: { total: number }) => day.total > 0) ? 'Pagos recibidos por día' : 'Todavía no hay ventas en los últimos 7 días'}</p></div></div><div className="chart"><div className="chart-y">{data && data.days.some((day: { total: number }) => day.total > 0) ? <><span>{cop(maxDay)}</span><span>{cop(Math.round(maxDay * 2 / 3))}</span><span>{cop(Math.round(maxDay / 3))}</span><span>0</span></> : <><span /><span /><span /><span>0</span></>}</div><svg viewBox="0 0 700 220" role="img" aria-label="Ventas de los últimos siete días"><defs><linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#f0b4a5" stopOpacity=".45" /><stop offset="100%" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>{area && <path d={area} fill="url(#chart-fill)" />}{line && <path d={line} fill="none" stroke="#d9593b" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}</svg></div><div className="chart-days">{(data?.days ?? []).map((day: { label: string }) => <span key={day.label}>{day.label}</span>)}</div></div>
         <div className="panel payments-panel"><div className="panel-heading"><div><h2>Cómo te pagaron hoy</h2><p className="muted">Por medio de pago</p></div><WalletCards size={17} color="#9ba8a1" /></div>{(data?.byMethod ?? []).length === 0 ? <p className="muted">Todavía no hay pagos hoy.</p> : (data?.byMethod ?? []).map((row: { method: string; total: number }, index: number) => <PaymentRow key={row.method} label={methodLabels[row.method] ?? row.method} value={cop(row.total)} percentage={`${Math.round((row.total / methodTotal) * 100)}%`} color={paymentColors[index % paymentColors.length]} />)}</div>
-      </section>
+      </section>}
       {stale.length > 0 && (
         <div className="auth-feedback error" role="alert" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
           <span><strong>{stale.length} {stale.length === 1 ? 'insumo se está apichando' : 'insumos se están apichando'}:</strong> {stale.slice(0, 4).map((row: { name: string }) => row.name).join(', ')}{stale.length > 4 ? '…' : ''}. Haz promoción o úsalos ya.</span>
@@ -434,7 +438,12 @@ function Dashboard({ profile, onNavigate }: DashboardProps) {
         </div>
       )}
       <div className="section-title"><h2>Ahora mismo</h2><span>{loaded ? 'Actualizado al abrir esta pantalla' : 'Cargando…'}</span></div>
-      <section className="quick-grid"><QuickCard icon={<ShoppingBag size={17} />} label="Pedidos abiertos" value={String(data?.openOrders ?? 0)} action="Ver detalle" onClick={() => onNavigate('abiertos')} /><QuickCard icon={<Utensils size={17} />} label="Mesas ocupadas" value={`${data?.occupiedTables ?? 0} / ${data?.totalTables ?? 0}`} action="Ir a mesas" onClick={() => onNavigate('salon')} /><QuickCard icon={<Clock3 size={17} />} label="Tickets en cocina" value={String(data?.openOrders ?? 0)} action="Ver cocina" onClick={() => onNavigate('cocina')} /><QuickCard icon={<Boxes size={17} />} label="Insumos en alerta" value={String(data?.lowStock ?? 0)} action="Ver inventario" onClick={() => onNavigate('inventario')} /></section>
+      <section className="quick-grid">
+        {canOpen(profile?.role, 'abiertos') && <QuickCard icon={<ShoppingBag size={17} />} label="Pedidos abiertos" value={String(data?.openOrders ?? 0)} action="Ver detalle" onClick={() => onNavigate('abiertos')} />}
+        {canOpen(profile?.role, 'salon') && <QuickCard icon={<Utensils size={17} />} label="Mesas ocupadas" value={`${data?.occupiedTables ?? 0} / ${data?.totalTables ?? 0}`} action="Ir a mesas" onClick={() => onNavigate('salon')} />}
+        {canOpen(profile?.role, 'cocina') && <QuickCard icon={<Clock3 size={17} />} label="Tickets en cocina" value={String(data?.openOrders ?? 0)} action="Ver cocina" onClick={() => onNavigate('cocina')} />}
+        {canOpen(profile?.role, 'inventario') && <QuickCard icon={<Boxes size={17} />} label="Insumos en alerta" value={String(data?.lowStock ?? 0)} action="Ver inventario" onClick={() => onNavigate('inventario')} />}
+      </section>
     </div>
   );
 }
