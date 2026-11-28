@@ -116,6 +116,7 @@ function App() {
   const [cashShift, setCashShift] = useState<CashShiftSummary | null>(null);
   const [cashPanelOpen, setCashPanelOpen] = useState(false);
   const [forgotPassword, setForgotPassword] = useState(RECOVERY_LINK_PROBLEM);
+  const [navOpen, setNavOpen] = useState(false);
   const [recovering, setRecovering] = useState(OPENED_FROM_RECOVERY_LINK);
   const [importOpen, setImportOpen] = useState(false);
   const [menuImportOpen, setMenuImportOpen] = useState(false);
@@ -309,7 +310,9 @@ function App() {
 
   return (
     <div className="app-layout">
-      <aside className="sidebar">
+      {navOpen && <div className="nav-backdrop" onClick={() => setNavOpen(false)} aria-hidden="true" />}
+      <aside className={`sidebar ${navOpen ? 'open' : ''}`}>
+        <button className="nav-close" type="button" aria-label="Cerrar menú" onClick={() => setNavOpen(false)}><X size={20} /></button>
         <div className="brand-lockup"><span className="brand-mark">N</span><span>Nexora</span></div>
         <div className="location-selector"><MapPin size={15} /><span>Laureles</span><ChevronDown size={15} /></div>
         <button className={`open-register ${cashShift ? '' : 'closed'}`} type="button" onClick={() => setCashPanelOpen(true)}>
@@ -319,7 +322,7 @@ function App() {
         </button>
         <ShiftPill tracking={tracking} isManager={Boolean(profile && MANAGING_ROLES.includes(profile.role))} />
 
-        <nav className="main-nav" aria-label="Navegación principal">
+        <nav className="main-nav" aria-label="Navegación principal" onClick={() => setNavOpen(false)}>
           <p className="nav-label">Operación</p>
           <NavButton icon={<LayoutDashboard size={17} />} label="Inicio" active={view === 'inicio'} onClick={() => setView('inicio')} />
           <NavButton icon={<ReceiptText size={17} />} label="Pedidos" active={false} onClick={() => setView('carta')} />
@@ -343,13 +346,14 @@ function App() {
           <NavButton icon={<Users size={17} />} label="Mi perfil" active={view === 'perfil'} onClick={() => setView('perfil')} />
         </nav>
 
-        <button className="profile" type="button" onClick={() => setView('perfil')}><span className="avatar">{(profile?.display_name?.slice(0, 2) ?? session?.user.email?.slice(0, 2) ?? 'NX').toUpperCase()}</span><div><strong>{profile?.display_name ?? session?.user.email ?? 'Usuario Nexora'}</strong><small>{roleLabels[profile?.role ?? 'owner'] ?? 'Propietario'} · Ver perfil</small></div><LogOut size={15} /></button>
+        <button className="profile" type="button" onClick={() => { setView('perfil'); setNavOpen(false); }}><span className="avatar">{(profile?.display_name?.slice(0, 2) ?? session?.user.email?.slice(0, 2) ?? 'NX').toUpperCase()}</span><div><strong>{profile?.display_name ?? session?.user.email ?? 'Usuario Nexora'}</strong><small>{roleLabels[profile?.role ?? 'owner'] ?? 'Propietario'} · Ver perfil</small></div><LogOut size={15} /></button>
       </aside>
 
       {cashPanelOpen && <CashShiftPanel shift={cashShift} onChanged={refreshCashShift} onClose={() => setCashPanelOpen(false)} />}
 
       <main className="main-content">
         <header className="topbar">
+          <button className="nav-toggle" type="button" aria-label="Abrir menú" onClick={() => setNavOpen(true)}><MenuIcon size={22} /></button>
           <div className="mobile-brand"><span className="brand-mark">N</span>Nexora</div>
           <div className="breadcrumb"><span>Laureles</span><span>/</span><strong>{view === 'inicio' ? 'Inicio' : view === 'salon' ? 'Salón' : view === 'caja' ? 'Caja' : view === 'cocina' ? 'Cocina' : view === 'inventario' ? 'Inventario' : view === 'perfil' ? 'Mi perfil' : view === 'equipo' ? 'Equipo' : view === 'horas' ? 'Horas' : view === 'ventas' ? 'Ventas' : view === 'gastos' ? 'Compras y gastos' : view === 'reportes' ? 'Reportes' : view === 'marketing' ? 'Marketing' : view === 'abiertos' ? 'Pedidos abiertos' : 'Carta y pedidos'}</strong></div>
           <div className="topbar-actions"><button className="icon-button" type="button" aria-label="Notificaciones"><Bell size={18} /></button><span className="language">ES</span><span className="avatar">{(profile?.display_name?.slice(0, 2) ?? 'MA').toUpperCase()}</span></div>
