@@ -226,12 +226,12 @@ function App() {
         .eq('id', session.user.id)
         .maybeSingle();
       if (error || !data) {
-        const cached = readCache<UserProfile>('profile');
+        const cached = readCache<UserProfile>(`profile-${session.user.id}`);
         if (cached) setProfile(cached.value);
         return;
       }
       setProfile({ display_name: data.display_name, role: data.role });
-      writeCache('profile', { display_name: data.display_name, role: data.role });
+      writeCache(`profile-${session.user.id}`, { display_name: data.display_name, role: data.role });
     };
     void loadProfile();
   }, [session]);
