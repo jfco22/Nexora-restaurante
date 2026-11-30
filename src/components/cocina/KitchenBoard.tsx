@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, ChefHat, Circle, Flame, PackageCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { userFacingError } from '@/lib/tableAccount';
 import './kitchen-board.css';
 
 export type KitchenTicket = {
@@ -54,7 +55,7 @@ export function KitchenBoard({ readOnly = false }: { readOnly?: boolean }) {
     setMessage(null);
     const { error } = await supabase.rpc('advance_nexora_order_status', { order_id_input: ticket.id });
     if (error) {
-      setMessage('No pudimos actualizar el pedido.');
+      setMessage(`No pudimos actualizar el pedido. ${userFacingError(error)}`);
       return;
     }
     await loadTickets();
