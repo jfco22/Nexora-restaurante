@@ -1,9 +1,9 @@
 /** Qué pantallas puede abrir cada rol. Es la fuente única: el menú, las pantallas y el inicio la usan. */
 export type ScreenId =
   | 'inicio' | 'carta' | 'salon' | 'caja' | 'cocina' | 'inventario' | 'ventas' | 'gastos' | 'reportes'
-  | 'marketing' | 'equipo' | 'horas' | 'abiertos' | 'perfil';
+  | 'marketing' | 'equipo' | 'horas' | 'abiertos' | 'cuentas' | 'perfil';
 
-const ALL: ScreenId[] = ['inicio', 'carta', 'salon', 'caja', 'cocina', 'inventario', 'ventas', 'gastos', 'reportes', 'marketing', 'equipo', 'horas', 'abiertos', 'perfil'];
+const ALL: ScreenId[] = ['inicio', 'carta', 'salon', 'caja', 'cocina', 'inventario', 'ventas', 'gastos', 'reportes', 'marketing', 'equipo', 'horas', 'abiertos', 'cuentas', 'perfil'];
 
 export const SCREENS_BY_ROLE: Record<string, ScreenId[]> = {
   owner: ALL,

@@ -1,0 +1,31 @@
+.credit-page { display: flex; flex-direction: column; gap: 16px; }
+.credit-total { display: flex; flex-direction: column; align-items: flex-end; }
+.credit-total span { font-size: .72rem; color: #5d6a62; }
+.credit-total strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.credit-card { background: #fff; border: 1px solid #e3e8e4; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.credit-card h2 { margin: 0; font-size: 1rem; }
+.credit-card h3 { margin: 0; font-size: .85rem; }
+.credit-form label, .credit-payment label { display: flex; flex-direction: column; gap: 6px; font-size: .76rem; font-weight: 600; color: #4e5b52; }
+.credit-form input, .credit-payment input, .credit-payment select { padding: 11px 12px; border: 1px solid #d9e0da; border-radius: 10px; font: inherit; font-weight: 400; background: #fff; min-width: 0; }
+.credit-check { flex-direction: row !important; align-items: center; gap: 8px !important; }
+.credit-check input { width: auto; }
+.credit-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.credit-actions .primary-button, .credit-actions .outline-button { display: inline-flex; align-items: center; gap: 6px; }
+.credit-pending { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.credit-pending li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid #f0d9a8; background: #fffaf0; border-radius: 12px; }
+.credit-pending-main { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; min-width: 0; }
+.credit-pending-main small, .credit-rows small { color: #5d6a62; display: block; }
+.credit-table-wrap { overflow-x: auto; }
+.credit-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.credit-table th { text-align: left; font-size: .72rem; color: #5d6a62; padding: 6px 10px; border-bottom: 1px solid #e3e8e4; white-space: nowrap; }
+.credit-table td { padding: 10px; border-bottom: 1px solid #f0f3f0; font-variant-numeric: tabular-nums; vertical-align: top; }
+.credit-table .credit-note { display: block; color: #5d6a62; }
+.credit-off { opacity: .6; }
+.credit-owed { color: #a64d38; }
+.credit-statement-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.credit-payment { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #f3f6f3; }
+.credit-payment-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.credit-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.credit-rows li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f0f3f0; }
+.credit-rows li.payment b { color: #2c6a43; }
+.credit-rows li b { font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Minus, Plus, Trash2, Wallet, X } from 'lucide-react';
+import { Users, CheckCircle2, Minus, Plus, Trash2, Wallet, X } from 'lucide-react';
 import '@/components/salon/account.css';
 import { AccountProductPicker } from '@/components/salon/AccountProductPicker';
 import { PaymentDialog } from '@/components/salon/PaymentDialog';
+import { CreditChargeDialog } from '@/components/salon/CreditChargeDialog';
+import { cancelCreditRequest, fetchCreditCustomersBasic, requestCreditCharge } from '@/lib/credit';
 import { formatCurrency } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { fetchOpenTableAccount, paymentMethodLabels, userFacingError, type AccountPayment, type TableAccount } from '@/lib/tableAccount';
@@ -20,9 +22,12 @@ type TableAccountPanelProps = {
   tableName: string;
   onClose: () => void;
   onChanged: () => void;
+  /** Cajero, mesero, gerente o propietario pueden pedir el cargo a un cliente. */
+  canCharge?: boolean;
+  isManager?: boolean;
 };
 
-export function TableAccountPanel({ tableId, tableName, onClose, onChanged }: TableAccountPanelProps) {
+export function TableAccountPanel({ tableId, tableName, onClose, onChanged, canCharge: canChargeToCustomer = false, isManager = false }: TableAccountPanelProps) {
   const [account, setAccount] = useState<TableAccount | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -30,6 +35,8 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged }: Ta
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [creditOpen, setCreditOpen] = useState(false);
+  const [creditName, setCreditName] = useState<string | null>(null);
 
   const loadAccount = async (): Promise<void> => {
     const result = await fetchOpenTableAccount(tableId);
@@ -39,6 +46,12 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged }: Ta
   };
 
   useEffect(() => { void loadAccount(); }, [tableId]);
+
+  const creditCustomerId = account?.credit_customer_id ?? null;
+  useEffect(() => {
+    if (!creditCustomerId) { setCreditName(null); return; }
+    void fetchCreditCustomersBasic().then((result) => setCreditName(result.customers.find((c) => c.customer_id === creditCustomerId)?.name ?? null));
+  }, [creditCustomerId]);
 
   const runAction = async (rpcName: string, params: Record<string, unknown>, successMessage: string | null): Promise<string | null> => {
     setBusy(true);
@@ -61,7 +74,10 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged }: Ta
   const hasPending = account?.payments.some((payment: AccountPayment) => payment.status === 'pending') ?? false;
   const isDraft = account?.status === 'draft';
   const canCharge = !!account && !isDraft && account.lines.length > 0 && balance > 0;
-  const canClose = !!account && account.status === 'completed' && balance === 0 && !hasPending;
+  const onCredit = account?.credit_status === 'approved';
+  const creditPending = account?.credit_status === 'pending';
+  const canClose = !!account && account.status === 'completed' && (balance === 0 || onCredit) && !hasPending && !creditPending;
+  const canOfferCredit = canChargeToCustomer && !!account && !isDraft && account.lines.length > 0 && account.payments.length === 0 && account.credit_status === null;
 
   const addItems = (items: { product_id: string; quantity: number; choices?: string[] }[]): Promise<string | null> => {
     if (!account) return Promise.resolve('La cuenta ya no está disponible.');
@@ -91,6 +107,26 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged }: Ta
     if (!error) onClose();
   };
 
+  const chargeToCustomer = async (customerId: string, note: string): Promise<string | null> => {
+    if (!account) return 'La cuenta ya no está disponible.';
+    const result = await requestCreditCharge(account.id, customerId, note);
+    if (result.error) return result.error;
+    setMessage(result.status === 'approved' ? 'Cuenta cargada al cliente.' : 'Solicitud enviada. Un propietario o gerente debe autorizarla.');
+    onChanged();
+    await loadAccount();
+    return null;
+  };
+
+  const cancelCredit = async (): Promise<void> => {
+    if (!account) return;
+    setBusy(true);
+    const failure = await cancelCreditRequest(account.id);
+    setBusy(false);
+    setMessage(failure ?? 'Solicitud cancelada.');
+    onChanged();
+    await loadAccount();
+  };
+
   const closeAccount = async (): Promise<void> => {
     if (!account) return;
     const error = await runAction('close_nexora_table_order', { order_id_input: account.id }, null);
@@ -99,6 +135,8 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged }: Ta
 
   const waitingHint = (): string | null => {
     if (!account || isDraft || canClose) return null;
+    if (creditPending) return 'Esperando que un propietario o gerente autorice el cargo al cliente.';
+    if (onCredit) return 'Cargada a la cuenta del cliente. Se podrá cerrar cuando cocina marque la entrega.';
     if (hasPending) return 'Confirma la referencia de los pagos Bre-B pendientes para poder cerrar la cuenta.';
     if (balance === 0) return 'La cuenta se podrá cerrar cuando cocina marque la entrega.';
     return null;
@@ -167,6 +205,7 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged }: Ta
                 </section>
               )}
 
+              {(onCredit || creditPending) && <p className="account-hint">{onCredit ? 'Cargada a' : 'Cargo pendiente a'}: <strong>{creditName ?? 'cliente con cuenta'}</strong></p>}
               {waitingHint() && <p className="account-hint">{waitingHint()}</p>}
             </>
           )}
@@ -186,8 +225,14 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged }: Ta
                 )}
               </>
             )}
-            {canCharge && (
+            {canCharge && !creditPending && !onCredit && (
               <button className="primary-button" type="button" disabled={busy} onClick={() => setPaymentOpen(true)}><Wallet size={15} /> Cobrar</button>
+            )}
+            {canOfferCredit && (
+              <button className="outline-button" type="button" disabled={busy} onClick={() => setCreditOpen(true)}><Users size={15} /> Cargar a cliente</button>
+            )}
+            {creditPending && (
+              <button className="outline-button" type="button" disabled={busy} onClick={() => void cancelCredit()}>Cancelar solicitud</button>
             )}
             {canClose && (
               <button className="primary-button" type="button" disabled={busy} onClick={() => void closeAccount()}><CheckCircle2 size={15} /> Cerrar cuenta</button>
@@ -196,6 +241,7 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged }: Ta
         )}
 
         {pickerOpen && <AccountProductPicker onAddItems={addItems} onClose={() => setPickerOpen(false)} />}
+        {creditOpen && <CreditChargeDialog total={account?.total_cop ?? 0} isManager={isManager} onConfirm={chargeToCustomer} onClose={() => setCreditOpen(false)} />}
         {paymentOpen && <PaymentDialog balance={Math.max(balance, 0)} onRegister={registerPayment} onClose={() => setPaymentOpen(false)} />}
       </aside>
     </div>

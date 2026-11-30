@@ -42,6 +42,7 @@ import { InventoryView } from '@/components/inventory/InventoryView';
 import { InventoryImportDialog } from '@/components/inventory/InventoryImportDialog';
 import { MenuImportExportDialog } from '@/components/inventory/MenuImportExportDialog';
 import { CombosDialog } from '@/components/menu/CombosDialog';
+import { CreditView } from '@/components/credit/CreditView';
 import { fetchOpenCashShift, formatOpenedAt, type CashShiftSummary } from '@/lib/cashShift';
 import { MANAGING_ROLES, roleLabels } from '@/lib/staffRoles';
 import { TeamView } from '@/components/equipo/TeamView';
@@ -67,7 +68,7 @@ import { addSale, newClientId, removeSale, methodLabel, type OfflineMethod, type
 import { useConnectivity, useOfflineSales } from '@/lib/offline/useOffline';
 import { cartItems, cartKey, cartQuantityOfProduct, choiceNames, parseCartKey, useProductOptions, type ProductOptionMap } from '@/lib/productOptions';
 
-type View = 'abiertos' | 'marketing' | 'inicio' | 'salon' | 'carta' | 'caja' | 'cocina' | 'inventario' | 'perfil' | 'equipo' | 'horas' | 'ventas' | 'gastos' | 'reportes';
+type View = 'cuentas' | 'abiertos' | 'marketing' | 'inicio' | 'salon' | 'carta' | 'caja' | 'cocina' | 'inventario' | 'perfil' | 'equipo' | 'horas' | 'ventas' | 'gastos' | 'reportes';
 
 type Product = {
   id: string;
@@ -342,9 +343,9 @@ function App() {
           {(can('carta') || can('inventario')) && <p className="nav-label">Catálogo</p>}
           {can('carta') && <NavButton icon={<MenuIcon size={17} />} label="Carta" active={view === 'carta'} onClick={() => setView('carta')} />}
           {can('inventario') && <NavButton icon={<Boxes size={17} />} label="Inventario" active={view === 'inventario'} onClick={() => setView('inventario')} />}
-          {(can('marketing') || can('equipo')) && <p className="nav-label">Relaciones</p>}
+          {(can('marketing') || can('cuentas')) && <p className="nav-label">Relaciones</p>}
           {can('marketing') && <NavButton icon={<Megaphone size={17} />} label="Marketing" active={view === 'marketing'} onClick={() => setView('marketing')} />}
-          {can('equipo') && <NavButton icon={<Users size={17} />} label="Clientes" active={false} onClick={() => setView('inicio')} />}
+          {can('cuentas') && <NavButton icon={<WalletCards size={17} />} label="Cuentas por cobrar" active={view === 'cuentas'} onClick={() => setView('cuentas')} />}
           <p className="nav-label">Administración</p>
           {can('equipo') && <NavButton icon={<Users size={17} />} label="Equipo" active={view === 'equipo'} onClick={() => setView('equipo')} />}
           {can('horas') && <NavButton icon={<Clock3 size={17} />} label="Horas" active={view === 'horas'} onClick={() => setView('horas')} />}
@@ -362,12 +363,12 @@ function App() {
         <header className="topbar">
           <button className="nav-toggle" type="button" aria-label="Abrir menú" onClick={() => setNavOpen(true)}><MenuIcon size={22} /></button>
           <div className="mobile-brand"><span className="brand-mark">N</span>Nexora</div>
-          <div className="breadcrumb"><span>Laureles</span><span>/</span><strong>{view === 'inicio' ? 'Inicio' : view === 'salon' ? 'Salón' : view === 'caja' ? 'Caja' : view === 'cocina' ? 'Cocina' : view === 'inventario' ? 'Inventario' : view === 'perfil' ? 'Mi perfil' : view === 'equipo' ? 'Equipo' : view === 'horas' ? 'Horas' : view === 'ventas' ? 'Ventas' : view === 'gastos' ? 'Compras y gastos' : view === 'reportes' ? 'Reportes' : view === 'marketing' ? 'Marketing' : view === 'abiertos' ? 'Pedidos abiertos' : 'Carta y pedidos'}</strong></div>
+          <div className="breadcrumb"><span>Laureles</span><span>/</span><strong>{view === 'inicio' ? 'Inicio' : view === 'salon' ? 'Salón' : view === 'caja' ? 'Caja' : view === 'cocina' ? 'Cocina' : view === 'inventario' ? 'Inventario' : view === 'perfil' ? 'Mi perfil' : view === 'equipo' ? 'Equipo' : view === 'horas' ? 'Horas' : view === 'ventas' ? 'Ventas' : view === 'gastos' ? 'Compras y gastos' : view === 'reportes' ? 'Reportes' : view === 'marketing' ? 'Marketing' : view === 'abiertos' ? 'Pedidos abiertos' : view === 'cuentas' ? 'Cuentas por cobrar' : 'Carta y pedidos'}</strong></div>
           <div className="topbar-actions"><button className="icon-button" type="button" aria-label="Notificaciones"><Bell size={18} /></button><span className="language">ES</span><span className="avatar">{(profile?.display_name?.slice(0, 2) ?? 'MA').toUpperCase()}</span></div>
         </header>
 
         {shownView === 'inicio' && <Dashboard profile={profile} onNavigate={(nextView: View) => setView(nextView)} />}
-        {shownView === 'salon' && <SalonView />}
+        {shownView === 'salon' && <SalonView canChargeToCustomer={Boolean(profile && ['owner', 'manager', 'cashier', 'waiter'].includes(profile.role))} isManager={Boolean(profile && MANAGING_ROLES.includes(profile.role))} />}
         {shownView === 'caja' && <CashierOrders />}
         {shownView === 'cocina' && <KitchenBoard readOnly={kitchenViewOnly(profile?.role)} />}
         {shownView === 'inventario' && <InventoryView onImport={() => setImportOpen(true)} canManage={Boolean(profile && MANAGING_ROLES.includes(profile.role))} isKitchen={profile?.role === 'kitchen'} canSeeAlerts={Boolean(profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'kitchen' || profile.role === 'inventory'))} />}
@@ -379,6 +380,7 @@ function App() {
         {shownView === 'ventas' && profile && MANAGING_ROLES.includes(profile.role) && <SalesView />}
         {shownView === 'gastos' && profile && MANAGING_ROLES.includes(profile.role) && <PurchasesExpensesView />}
         {shownView === 'reportes' && profile && MANAGING_ROLES.includes(profile.role) && <ReportsView onOpenSales={() => setView('ventas')} />}
+        {shownView === 'cuentas' && profile && MANAGING_ROLES.includes(profile.role) && <CreditView />}
         {shownView === 'abiertos' && <OpenOrdersView canManage={Boolean(profile && MANAGING_ROLES.includes(profile.role))} onOpenCaja={() => setView('caja')} onOpenKitchen={() => setView('cocina')} onOpenSalon={() => setView('salon')} onChanged={() => void 0} />}
         {shownView === 'marketing' && profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'marketing') && <MarketingView canApprove={MANAGING_ROLES.includes(profile.role)} />}
         {shownView === 'perfil' && <ProfileScreen profile={profile} session={session} onProfileUpdated={setProfile} onSignOut={signOutNow} />}

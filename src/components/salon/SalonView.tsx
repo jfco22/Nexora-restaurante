@@ -28,7 +28,7 @@ const statusClassMap: Record<TableStatus, string> = {
   'Fuera de servicio': 'fuera-de-servicio',
 };
 
-export function SalonView() {
+export function SalonView({ canChargeToCustomer = false, isManager = false }: { canChargeToCustomer?: boolean; isManager?: boolean }) {
   const [salonTables, setSalonTables] = useState<SalonTable[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [filter, setFilter] = useState<FilterOption>('Todas');
@@ -138,6 +138,8 @@ export function SalonView() {
           tableName={selectedTable.name}
           onClose={closePanel}
           onChanged={() => void loadTables()}
+          canCharge={canChargeToCustomer}
+          isManager={isManager}
         />
       )}
     </div>
