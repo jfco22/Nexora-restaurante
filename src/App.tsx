@@ -182,9 +182,11 @@ function App() {
     writeCache('catalog', loadedProducts);
   }, []);
 
+  // La carta depende de quién entra (los combos son solo del personal), así que se recarga al iniciar o cerrar sesión.
+  const signedInUserId = session?.user.id ?? null;
   useEffect(() => {
     void loadCatalog();
-  }, [loadCatalog]);
+  }, [loadCatalog, signedInUserId]);
 
   useEffect(() => {
     if (!session) return;
