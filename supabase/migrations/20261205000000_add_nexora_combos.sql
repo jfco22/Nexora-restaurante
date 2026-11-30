@@ -163,8 +163,9 @@ BEGIN
   END IF;
   IF jsonb_array_length(components_input) > 12 THEN RAISE EXCEPTION 'Un combo puede llevar hasta 12 productos distintos'; END IF;
 
-  CREATE TEMP TABLE IF NOT EXISTS _combo_lines (product_id uuid, quantity integer) ON COMMIT DROP;
-  DELETE FROM _combo_lines;
+  -- Sin DELETE sin WHERE: Supabase lo bloquea (error 21000) para las llamadas de la app.
+  DROP TABLE IF EXISTS _combo_lines;
+  CREATE TEMP TABLE _combo_lines (product_id uuid, quantity integer) ON COMMIT DROP;
   BEGIN
     INSERT INTO _combo_lines (product_id, quantity)
     SELECT (e->>'product_id')::uuid, (e->>'quantity')::integer FROM jsonb_array_elements(components_input) e;
