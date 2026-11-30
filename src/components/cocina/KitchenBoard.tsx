@@ -49,7 +49,14 @@ export function KitchenBoard({ readOnly = false }: { readOnly?: boolean }) {
     setTickets((data ?? []) as KitchenTicket[]);
   };
 
-  useEffect(() => { void loadTickets(); }, []);
+  // El tablero se refresca solo: cocina ve los pedidos nuevos y los que ya avanzó otra persona sin recargar la página.
+  useEffect(() => {
+    void loadTickets();
+    const timer = window.setInterval(() => { void loadTickets(); }, 15000);
+    const onFocus = (): void => { void loadTickets(); };
+    window.addEventListener('focus', onFocus);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
+  }, []);
 
   const advance = async (ticket: KitchenTicket): Promise<void> => {
     setMessage(null);
