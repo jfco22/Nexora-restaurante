@@ -1,0 +1,29 @@
+.combos-modal { width: min(640px, 100%); overflow-y: auto; }
+.combos-error { margin: 0 22px; }
+.combo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.combo-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid #e3e8e4; border-radius: 12px; }
+.combo-list li.combo-off { opacity: .65; }
+.combo-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.combo-main small { color: #5d6a62; }
+.combo-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.combo-badge { font-size: .7rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #eceeed; color: #5d6a62; }
+.combo-badge.on { background: #dff0e4; color: #2c6a43; }
+.combo-lines ul { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.combo-lines li { display: flex; align-items: center; gap: 10px; }
+.combo-line-name { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.combo-line-name small { color: #5d6a62; }
+.combo-lines li select { width: 72px; padding: 9px 10px; border: 1px solid #d9e0da; border-radius: 10px; font: inherit; background: #fff; }
+.combo-add { display: flex; gap: 8px; flex-wrap: wrap; }
+.combo-add select { flex: 1 1 220px; min-width: 0; padding: 11px 12px; border: 1px solid #d9e0da; border-radius: 10px; font: inherit; background: #fff; }
+.combo-add .outline-button { display: inline-flex; align-items: center; gap: 6px; }
+.combo-warning { margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; background: #fff4e0; color: #8a5a00; font-size: .8rem; }
+.combo-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+.combo-summary div { padding: 10px 12px; border-radius: 10px; background: #f3f6f3; }
+.combo-summary dt { font-size: .72rem; color: #5d6a62; }
+.combo-summary dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.combo-summary dd.bad { color: #b3261e; }
+.combo-check { flex-direction: row !important; align-items: center; gap: 8px !important; }
+.combo-check input { width: auto; }
+.combo-footer { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.combo-footer .primary-button { display: inline-flex; align-items: center; gap: 7px; }
+@media (max-width: 480px) { .combo-summary { grid-template-columns: 1fr; } }
