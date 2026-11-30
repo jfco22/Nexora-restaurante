@@ -124,3 +124,10 @@
 .cashier-empty strong {
   color: #1f2421;
 }
+
+.cashier-card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.cashier-card-actions .primary-button { flex: 1 1 160px; }
+.cashier-card-actions .outline-button, .cashier-reject-actions .outline-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.cashier-reject { display: flex; flex-direction: column; gap: 10px; }
+.cashier-reject-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.cashier-reject .outline-button.danger { color: #b3261e; border-color: #e5b5b0; }

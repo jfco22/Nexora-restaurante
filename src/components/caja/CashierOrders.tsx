@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Landmark, Banknote, CreditCard, RefreshCw, UserRound } from 'lucide-react';
+import { CheckCircle2, Landmark, Banknote, CreditCard, RefreshCw, UserRound, XCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatCurrency } from '@/lib/format';
 import './cashier-orders.css';
@@ -79,6 +79,24 @@ function PendingOrderCard({ order, onApproved }: { order: PendingOrder; onApprov
   const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState('');
+
+  const reject = async (): Promise<void> => {
+    setError(null);
+    if (reason.trim().length < 3) {
+      setError('Escribe el motivo del rechazo.');
+      return;
+    }
+    setBusy(true);
+    const { error: rpcError } = await supabase.rpc('reject_nexora_order', { order_id_input: order.id, reason_input: reason.trim() });
+    setBusy(false);
+    if (rpcError) {
+      setError(/motivo|pagos registrados|pendiente de pago|permiso|Solo caja/i.test(rpcError.message) ? rpcError.message : 'No pudimos rechazar el pedido. Actualiza la lista e inténtalo de nuevo.');
+      return;
+    }
+    await onApproved();
+  };
 
   const approve = async (): Promise<void> => {
     setError(null);
@@ -129,9 +147,25 @@ function PendingOrderCard({ order, onApproved }: { order: PendingOrder; onApprov
         </label>
       )}
       {error && <p className="auth-feedback error" role="alert">{error}</p>}
-      <button className="primary-button full-width" type="button" disabled={busy} onClick={() => void approve()}>
-        <CheckCircle2 size={16} /> {busy ? 'Aprobando...' : 'Aprobar pago'}
-      </button>
+      {rejecting ? (
+        <div className="cashier-reject">
+          <label className="cashier-reference">
+            Motivo del rechazo
+            <input value={reason} maxLength={200} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setReason(event.target.value)} placeholder="Ej: el cliente se fue sin pagar" />
+          </label>
+          <div className="cashier-reject-actions">
+            <button className="outline-button" type="button" disabled={busy} onClick={() => { setRejecting(false); setReason(''); setError(null); }}>Volver</button>
+            <button className="outline-button danger" type="button" disabled={busy} onClick={() => void reject()}><XCircle size={16} /> {busy ? 'Rechazando...' : 'Confirmar rechazo'}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="cashier-card-actions">
+          <button className="outline-button" type="button" disabled={busy} onClick={() => { setRejecting(true); setError(null); }}><XCircle size={16} /> Rechazar</button>
+          <button className="primary-button" type="button" disabled={busy} onClick={() => void approve()}>
+            <CheckCircle2 size={16} /> {busy ? 'Aprobando...' : 'Aprobar pago'}
+          </button>
+        </div>
+      )}
     </article>
   );
 }
