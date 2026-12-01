@@ -116,6 +116,7 @@ function App() {
   const [category, setCategory] = useState('Todos');
   const [search, setSearch] = useState('');
   const [kitchenCount, setKitchenCount] = useState('0');
+  const [creditPendingCount, setCreditPendingCount] = useState(0);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [cashShift, setCashShift] = useState<CashShiftSummary | null>(null);
   const [cashPanelOpen, setCashPanelOpen] = useState(false);
@@ -236,6 +237,19 @@ function App() {
     void loadProfile();
   }, [session]);
 
+  // Propietario y gerente ven en el menú cuántos cargos a clientes esperan su autorización.
+  const isManagerRole = Boolean(profile && MANAGING_ROLES.includes(profile.role));
+  useEffect(() => {
+    if (!session || !isManagerRole) { setCreditPendingCount(0); return; }
+    const load = async (): Promise<void> => {
+      const { data, error } = await supabase.rpc('list_nexora_credit_pending');
+      if (!error) setCreditPendingCount(Array.isArray(data) ? data.length : 0);
+    };
+    void load();
+    const timer = window.setInterval(() => { void load(); }, 30000);
+    return () => window.clearInterval(timer);
+  }, [session, isManagerRole, view]);
+
   const cartCount = Object.values(cart).reduce((total: number, quantity: number) => total + quantity, 0);
   const cartTotal = Object.entries(cart).reduce((total: number, [key, quantity]: [string, number]) => {
     const product = products.find((item: Product) => item.id === parseCartKey(key).productId);
@@ -347,7 +361,7 @@ function App() {
           {can('inventario') && <NavButton icon={<Boxes size={17} />} label="Inventario" active={view === 'inventario'} onClick={() => setView('inventario')} />}
           {(can('marketing') || can('cuentas')) && <p className="nav-label">Relaciones</p>}
           {can('marketing') && <NavButton icon={<Megaphone size={17} />} label="Marketing" active={view === 'marketing'} onClick={() => setView('marketing')} />}
-          {can('cuentas') && <NavButton icon={<WalletCards size={17} />} label="Cuentas por cobrar" active={view === 'cuentas'} onClick={() => setView('cuentas')} />}
+          {can('cuentas') && <NavButton icon={<WalletCards size={17} />} label="Cuentas por cobrar" badge={creditPendingCount > 0 ? String(creditPendingCount) : undefined} active={view === 'cuentas'} onClick={() => setView('cuentas')} />}
           <p className="nav-label">Administración</p>
           {can('equipo') && <NavButton icon={<Users size={17} />} label="Equipo" active={view === 'equipo'} onClick={() => setView('equipo')} />}
           {can('horas') && <NavButton icon={<Clock3 size={17} />} label="Horas" active={view === 'horas'} onClick={() => setView('horas')} />}
