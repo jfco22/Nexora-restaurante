@@ -65,3 +65,6 @@
 .payment-methods button:hover { border-color: #c7d3c4; }
 .payment-methods button.selected { border-color: #d65b3c; color: #c7553a; background: #fff0eb; }
 .payment-hint { margin: 10px 22px 16px; font-size: .72rem; line-height: 1.5; color: #88948c; }
+
+.account-credit-pick { display: flex; flex-direction: column; gap: 6px; width: 100%; font-size: .76rem; font-weight: 600; color: #4e5b52; }
+.account-credit-pick select { padding: 10px 12px; border: 1px solid #d9e0da; border-radius: 10px; font: inherit; font-weight: 400; background: #fff; }

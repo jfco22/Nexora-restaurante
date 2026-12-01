@@ -4,7 +4,7 @@ import '@/components/salon/account.css';
 import { AccountProductPicker } from '@/components/salon/AccountProductPicker';
 import { PaymentDialog } from '@/components/salon/PaymentDialog';
 import { CreditChargeDialog } from '@/components/salon/CreditChargeDialog';
-import { cancelCreditRequest, fetchCreditCustomersBasic, requestCreditCharge } from '@/lib/credit';
+import { cancelCreditRequest, fetchCreditCustomersBasic, requestCreditCharge, type CreditCustomerBasic } from '@/lib/credit';
 import { formatCurrency } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { fetchOpenTableAccount, paymentMethodLabels, userFacingError, type AccountPayment, type TableAccount } from '@/lib/tableAccount';
@@ -37,6 +37,13 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged, canC
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [creditOpen, setCreditOpen] = useState(false);
   const [creditName, setCreditName] = useState<string | null>(null);
+  const [creditCustomers, setCreditCustomers] = useState<CreditCustomerBasic[]>([]);
+  const [sendCustomerId, setSendCustomerId] = useState('');
+
+  useEffect(() => {
+    if (!canChargeToCustomer) return;
+    void fetchCreditCustomersBasic().then((result) => setCreditCustomers(result.customers));
+  }, [canChargeToCustomer]);
 
   const loadAccount = async (): Promise<void> => {
     const result = await fetchOpenTableAccount(tableId);
@@ -94,6 +101,13 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged, canC
 
   const sendToKitchen = (): void => {
     if (!account) return;
+    if (sendCustomerId) {
+      const customerName = creditCustomers.find((c: CreditCustomerBasic) => c.customer_id === sendCustomerId)?.name ?? 'el cliente';
+      void runAction('send_nexora_order_to_kitchen_on_credit', { order_id_input: account.id, customer_id_input: sendCustomerId, note_input: null },
+        isManager ? `Cuenta enviada a cocina y cargada a ${customerName}.` : `Cuenta enviada a cocina a nombre de ${customerName}. Un propietario o gerente debe autorizar el cargo.`);
+      setSendCustomerId('');
+      return;
+    }
     void runAction('advance_nexora_order_status', { order_id_input: account.id }, 'Cuenta enviada a cocina.');
   };
 
@@ -218,7 +232,16 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged, canC
             {isDraft && (
               <>
                 <button className="outline-button" type="button" disabled={busy} onClick={() => setPickerOpen(true)}><Plus size={15} /> Agregar productos</button>
-                <button className="primary-button" type="button" disabled={busy || account.lines.length === 0} onClick={sendToKitchen}>Enviar a cocina</button>
+                {canChargeToCustomer && creditCustomers.length > 0 && (
+                  <label className="account-credit-pick">
+                    A nombre de un cliente con cuenta <span className="muted">(opcional)</span>
+                    <select value={sendCustomerId} disabled={busy} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSendCustomerId(e.target.value)}>
+                      <option value="">Se paga normal en caja</option>
+                      {creditCustomers.map((c: CreditCustomerBasic) => <option key={c.customer_id} value={c.customer_id}>{c.name}</option>)}
+                    </select>
+                  </label>
+                )}
+                <button className="primary-button" type="button" disabled={busy || account.lines.length === 0} onClick={sendToKitchen}>{sendCustomerId ? 'Enviar a cocina y cargar al cliente' : 'Enviar a cocina'}</button>
                 {account.lines.length === 0 && <small className="form-problem-inline">Agrega al menos un producto con "Agregar productos" para poder enviar a cocina.</small>}
                 {account.payments.length === 0 && (
                   <button className="account-danger-button" type="button" disabled={busy} onClick={() => void cancelAccount()}><Trash2 size={14} /> Cancelar cuenta</button>
