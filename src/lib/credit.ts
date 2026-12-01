@@ -20,6 +20,11 @@ export type CreditStatementRow = {
   recorded_by_name: string; items: CreditItem[];
 };
 
+export type CreditableOrder = {
+  order_id: string; order_number: number; table_name: string | null; order_type: string; guest_name: string | null;
+  status: string; total_cop: number; created_at: string; items: CreditItem[];
+};
+
 type Failure = { code?: string; message?: string } | null;
 const fail = (error: Failure): string | null => (error ? userFacingError(error) : null);
 
@@ -64,4 +69,9 @@ export async function cancelCreditRequest(orderId: string): Promise<string | nul
 export async function registerCreditPayment(input: { customerId: string; amount: number; method: CreditMethod; reference: string; note: string }): Promise<string | null> {
   const { error } = await supabase.rpc('register_nexora_credit_payment', { customer_id_input: input.customerId, amount_input: input.amount, method_input: input.method, reference_input: input.reference, note_input: input.note });
   return fail(error);
+}
+
+export async function fetchCreditableOrders(): Promise<{ orders: CreditableOrder[]; error: string | null }> {
+  const { data, error } = await supabase.rpc('list_nexora_creditable_orders');
+  return { orders: (data ?? []) as CreditableOrder[], error: fail(error) };
 }

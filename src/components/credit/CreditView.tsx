@@ -4,8 +4,8 @@ import { NumberInput } from '@/components/NumberInput';
 import { FormProblem } from '@/components/FormProblem';
 import { formatCurrency } from '@/lib/format';
 import {
-  creditMethodLabels, fetchCreditOverview, fetchCreditStatement, registerCreditPayment, resolveCreditCharge, saveCreditCustomer,
-  type CreditAccount, type CreditItem, type CreditMethod, type CreditPending, type CreditStatementRow,
+  creditMethodLabels, fetchCreditableOrders, fetchCreditOverview, requestCreditCharge, fetchCreditStatement, registerCreditPayment, resolveCreditCharge, saveCreditCustomer,
+  type CreditAccount, type CreditItem, type CreditMethod, type CreditPending, type CreditStatementRow, type CreditableOrder,
 } from '@/lib/credit';
 import '@/components/credit/credit.css';
 
@@ -154,11 +154,24 @@ function Statement({ account, onEdit, onChanged }: { account: CreditAccount; onE
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [creditable, setCreditable] = useState<CreditableOrder[]>([]);
+
+  const chargeOrder = async (orderId: string): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    const result = await requestCreditCharge(orderId, account.customer_id, '');
+    setBusy(false);
+    if (result.error) { setError(result.error); return; }
+    await onChanged();
+    await loadRows();
+  };
 
   const loadRows = useCallback(async (): Promise<void> => {
     const result = await fetchCreditStatement(account.customer_id);
     setRows(result.rows);
     setError(result.error);
+    const orders = await fetchCreditableOrders();
+    setCreditable(orders.orders);
   }, [account.customer_id]);
   useEffect(() => { void loadRows(); }, [loadRows, account.balance_cop]);
 
@@ -206,6 +219,27 @@ function Statement({ account, onEdit, onChanged }: { account: CreditAccount; onE
         <FormProblem message={problem} />
         <div className="credit-actions"><button className="primary-button" type="submit" disabled={Boolean(problem) || busy}>{busy ? 'Guardando…' : 'Registrar abono'}</button></div>
       </form>
+
+      <div className="credit-payment">
+        <h3>Cargar un pedido a esta cuenta</h3>
+        <p className="muted">Pedidos ya enviados a cocina que todavía no se han cobrado. Al cargarlos suman al saldo de {account.name}.</p>
+        {creditable.length === 0 && <p className="muted">No hay pedidos pendientes de cobro para cargar.</p>}
+        <ul className="credit-rows">
+          {creditable.map((o: CreditableOrder) => (
+            <li key={o.order_id}>
+              <div>
+                <strong>Pedido #{o.order_number} · {o.table_name ?? (o.order_type === 'takeaway' ? 'Para llevar' : o.guest_name ?? 'Sin mesa')}</strong>
+                <small>{dateLabel(o.created_at)} · {o.status === 'completed' ? 'entregado' : 'en cocina'}</small>
+                <small>{itemsLabel(o.items)}</small>
+              </div>
+              <div className="credit-actions">
+                <b>{formatCurrency(o.total_cop)}</b>
+                <button className="primary-button" type="button" disabled={busy} onClick={() => void chargeOrder(o.order_id)}>Cargar a {account.name}</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <h3>Movimientos</h3>
       {rows.length === 0 && !error && <p className="muted">Todavía no hay movimientos.</p>}
