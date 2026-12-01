@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, WifiOff } from 'lucide-react';
 import '@/components/finanzas/finance.css';
 import { formatCurrency } from '@/lib/format';
 import { methodLabels } from '@/lib/dashboardData';
-import { clockTime, dayOf, endOfMonth, fetchSales, longDay, monthLabel, orderTypeLabels, shiftDate, type SaleRecord } from '@/lib/finance';
+import { clockTime, dayOf, endOfMonth, changeSaleDate, fetchSales, longDay, monthLabel, orderTypeLabels, shiftDate, type SaleRecord } from '@/lib/finance';
 import { todayBogota } from '@/lib/workTime';
 
 type Mode = 'dia' | 'mes';
@@ -19,6 +19,16 @@ export function SalesView({ initialMode = 'dia' }: { initialMode?: Mode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [editing, setEditing] = useState<string | null>(null);
+  const [newDate, setNewDate] = useState('');
+  const [reason, setReason] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const startEdit = (sale: SaleRecord): void => {
+    setEditing(sale.payment_id); setReason(''); setEditError(null);
+    setNewDate(new Date(new Date(sale.paid_at).getTime() - 5 * 3600 * 1000).toISOString().slice(0, 16));
+  };
 
   const range = useMemo(() => (mode === 'dia' ? { from: day, to: day } : { from: `${month}-01`, to: endOfMonth(`${month}-01`) }), [mode, day, month]);
 
@@ -53,6 +63,15 @@ export function SalesView({ initialMode = 'dia' }: { initialMode?: Mode }) {
   const step = (delta: number): void => {
     if (mode === 'dia') setDay((current: string) => shiftDate(current, delta));
     else setMonth((current: string) => shiftDate(`${current}-15`, delta * 30).slice(0, 7));
+  };
+  const saveDate = async (): Promise<void> => {
+    if (!editing) return;
+    setSaving(true); setEditError(null);
+    const failure = await changeSaleDate(editing, newDate, reason.trim());
+    setSaving(false);
+    if (failure) { setEditError(failure); return; }
+    setEditing(null);
+    await load();
   };
   const toggle = (id: string): void => setOpen((current: Set<string>) => {
     const next = new Set(current);
@@ -130,6 +149,20 @@ export function SalesView({ initialMode = 'dia' }: { initialMode?: Mode }) {
                       <small className="muted">
                         {sale.was_offline ? 'Vendida sin internet y subida después. ' : ''}{sale.reference ? `Referencia: ${sale.reference}. ` : ''}Pago de {formatCurrency(sale.amount_cop)} del pedido #{sale.order_number}.
                       </small>
+                      {editing === sale.payment_id ? (
+                        <div className="sale-edit">
+                          <label>Nueva fecha y hora<input type="datetime-local" value={newDate} max={new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 16)} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setNewDate(event.target.value)} /></label>
+                          <label>Motivo del cambio<input value={reason} maxLength={200} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setReason(event.target.value)} placeholder="Ej: se registró al día siguiente" /></label>
+                          <small className="muted">Queda guardado quién lo cambió y la fecha anterior. El turno de caja de esta venta no cambia.</small>
+                          {editError && <p className="auth-feedback error" role="alert">{editError}</p>}
+                          <div>
+                            <button className="outline-button" type="button" disabled={saving} onClick={() => setEditing(null)}>Cancelar</button>{' '}
+                            <button className="primary-button" type="button" disabled={saving || !newDate || reason.trim().length < 3} onClick={() => void saveDate()}>{saving ? 'Guardando...' : 'Guardar fecha'}</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button className="outline-button" type="button" onClick={() => startEdit(sale)}>Cambiar fecha de la venta</button>
+                      )}
                     </div>
                   )}
                 </article>

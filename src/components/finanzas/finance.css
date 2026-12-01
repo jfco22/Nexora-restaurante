@@ -34,3 +34,7 @@
 .fin-form input, .fin-form select { padding: 10px 12px; border: 1px solid #e0e5df; border-radius: 10px; font: inherit; }
 .fin-note { color: #68756d; font-size: .85rem; margin: 6px 0 14px; }
 @media (max-width: 720px) { .sale-head { grid-template-columns: 52px 1fr auto; } .sale-head .meta, .sale-head .tag { display: none; } }
+
+.sale-edit { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding: 12px; border-radius: 12px; background: #f3f6f3; }
+.sale-edit label { display: flex; flex-direction: column; gap: 6px; font-size: .76rem; font-weight: 600; color: #4e5b52; }
+.sale-edit input { padding: 10px 12px; border: 1px solid #d9e0da; border-radius: 10px; font: inherit; font-weight: 400; background: #fff; }

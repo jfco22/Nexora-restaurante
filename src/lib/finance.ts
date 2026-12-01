@@ -68,6 +68,13 @@ export const fetchPurchases = (from: string, to: string): Promise<Result<Purchas
 export const fetchExpenses = (from: string, to: string): Promise<Result<ExpenseRecord[]>> => call('list_nexora_expenses', { range_from: from, range_to: to }, []);
 export const fetchSummary = (from: string, to: string): Promise<Result<ReportSummary | null>> => call<ReportSummary | null>('nexora_report_summary', { range_from: from, range_to: to }, null);
 
+/** Cambia la fecha y hora (hora de Bogotá, "AAAA-MM-DDTHH:mm") de una venta. Solo propietario y gerente. */
+export async function changeSaleDate(paymentId: string, localDateTime: string, reason: string): Promise<string | null> {
+  const { error } = await supabase.rpc('change_nexora_sale_date', { payment_id_input: paymentId, new_paid_at_input: `${localDateTime}:00-05:00`, reason_input: reason });
+  if (!error) return null;
+  return /PGRST202|Could not find the function/i.test(error.message) ? 'Falta aplicar una actualización de la base de datos (archivo 43).' : userFacingError(error);
+}
+
 export async function createExpense(input: { spentOn: string; category: ExpenseCategory; description: string; amount: number; method: ExpenseMethod; supplier: string }): Promise<string | null> {
   const { error } = await supabase.rpc('create_nexora_expense', {
     spent_on_input: input.spentOn, category_input: input.category, description_input: input.description,
