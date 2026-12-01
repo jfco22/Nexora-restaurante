@@ -54,7 +54,10 @@ export function SalonView({ canChargeToCustomer = false, isManager = false }: { 
     })));
   };
 
-  useEffect(() => { void loadTables(); }, []);
+  useEffect(() => {
+    // Libera las mesas con más de 12 h sin movimiento y luego carga el salón.
+    void supabase.rpc('release_nexora_stale_tables', { hours_input: 12 }).then(() => loadTables(), () => loadTables());
+  }, []);
 
   const openTable = async (table: SalonTable): Promise<void> => {
     setMessage(null);

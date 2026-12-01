@@ -35,6 +35,8 @@ import { OPENED_FROM_RECOVERY_LINK, RECOVERY_LINK_PROBLEM, supabase } from '@/li
 import { formatCurrency } from '@/lib/format';
 import { SalonView } from '@/components/salon/SalonView';
 import { CashShiftPanel } from '@/components/caja/CashShiftPanel';
+import { LoyaltyView } from '@/components/loyalty/LoyaltyView';
+import { LoyaltyCardPage } from '@/components/loyalty/LoyaltyCardPage';
 import { CashierOrders } from '@/components/caja/CashierOrders';
 import { KitchenBoard } from '@/components/cocina/KitchenBoard';
 import '@/components/carta/menu-availability.css';
@@ -68,7 +70,7 @@ import { addSale, newClientId, removeSale, methodLabel, type OfflineMethod, type
 import { useConnectivity, useOfflineSales } from '@/lib/offline/useOffline';
 import { cartItems, cartKey, cartQuantityOfProduct, choiceNames, parseCartKey, useProductOptions, type ProductOptionMap } from '@/lib/productOptions';
 
-type View = 'cuentas' | 'abiertos' | 'marketing' | 'inicio' | 'salon' | 'carta' | 'caja' | 'cocina' | 'inventario' | 'perfil' | 'equipo' | 'horas' | 'ventas' | 'gastos' | 'reportes';
+type View = 'lealtad' | 'cuentas' | 'abiertos' | 'marketing' | 'inicio' | 'salon' | 'carta' | 'caja' | 'cocina' | 'inventario' | 'perfil' | 'equipo' | 'horas' | 'ventas' | 'gastos' | 'reportes';
 
 type Product = {
   id: string;
@@ -96,6 +98,8 @@ const greetingForHour = (): string => {
 
 const FALLBACK_PRODUCT_IMAGE = 'https://images.pexels.com/photos/23086/food-restaurant-kitchen-meat-23086.jpg?auto=compress&cs=tinysrgb&h=650&w=940';
 
+/** Enlace personal de la tarjeta de lealtad: https://tu-direccion/?tarjeta=CODIGO (el cliente no inicia sesión). */
+const LOYALTY_TOKEN = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tarjeta') : null;
 /** Enlace para el código QR: https://tu-direccion/menu (también funciona ?menu). Abre la carta para clientes sin pedir ingreso. */
 const IS_MENU_LINK = typeof window !== 'undefined'
   && (window.location.pathname.replace(/\/+$/, '') === '/menu' || new URLSearchParams(window.location.search).has('menu'));
@@ -126,6 +130,10 @@ function App() {
   const [importOpen, setImportOpen] = useState(false);
   const [menuImportOpen, setMenuImportOpen] = useState(false);
   const [combosOpen, setCombosOpen] = useState(false);
+  const [locationName, setLocationName] = useState('El Taita');
+  const [editingLocation, setEditingLocation] = useState(false);
+  const [locationDraft, setLocationDraft] = useState('');
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   useEffect(() => {
     const loadSession = async (): Promise<void> => {
@@ -237,6 +245,24 @@ function App() {
     void loadProfile();
   }, [session]);
 
+  useEffect(() => {
+    if (!session) return;
+    void supabase.rpc('get_nexora_location_name').then(({ data, error }) => {
+      if (!error && typeof data === 'string' && data.trim()) setLocationName(data);
+    });
+  }, [session]);
+
+  const saveLocationName = async (): Promise<void> => {
+    setLocationError(null);
+    const { data, error } = await supabase.rpc('set_nexora_location_name', { name_input: locationDraft });
+    if (error) {
+      setLocationError(/Falta aplicar|PGRST202|Could not find/i.test(error.message) ? 'Falta aplicar la actualización 40 en la base de datos.' : error.message);
+      return;
+    }
+    if (typeof data === 'string') setLocationName(data);
+    setEditingLocation(false);
+  };
+
   // Propietario y gerente ven en el menú cuántos cargos a clientes esperan su autorización.
   const isManagerRole = Boolean(profile && MANAGING_ROLES.includes(profile.role));
   useEffect(() => {
@@ -312,6 +338,7 @@ function App() {
     setOrderMessage(`Venta de ${formatCurrency(cartTotal)} en ${methodLabel[method].toLowerCase()} guardada en este equipo. Subirá sola cuando vuelva el internet.`);
   };
 
+  if (LOYALTY_TOKEN) return <LoyaltyCardPage token={LOYALTY_TOKEN} />;
   if (IS_MENU_LINK) return <GuestExperience products={products} options={productOptions} onSubmitOrder={submitOrder} />;
   if (authLoading) return <div className="auth-loading">Cargando Nexora...</div>;
   if (session && recovering) return <ResetPasswordScreen onDone={() => { window.history.replaceState(null, '', window.location.pathname); setRecovering(false); }} />;
@@ -338,7 +365,20 @@ function App() {
       <aside className={`sidebar ${navOpen ? 'open' : ''}`}>
         <button className="nav-close" type="button" aria-label="Cerrar menú" onClick={() => setNavOpen(false)}><X size={20} /></button>
         <div className="brand-lockup"><span className="brand-mark">N</span><span>Nexora</span></div>
-        <div className="location-selector"><MapPin size={15} /><span>Laureles</span><ChevronDown size={15} /></div>
+        {editingLocation ? (
+          <div className="location-selector" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+            <input value={locationDraft} maxLength={40} autoFocus aria-label="Nombre de la sede" onChange={(event: React.ChangeEvent<HTMLInputElement>) => setLocationDraft(event.target.value)} onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>) => { if (event.key === 'Enter') void saveLocationName(); }} />
+            {locationError && <small role="alert">{locationError}</small>}
+            <span style={{ display: 'flex', gap: 6 }}>
+              <button className="outline-button" type="button" onClick={() => setEditingLocation(false)}>Cancelar</button>
+              <button className="primary-button" type="button" onClick={() => void saveLocationName()}>Guardar</button>
+            </span>
+          </div>
+        ) : isManagerRole ? (
+          <button className="location-selector" type="button" title="Cambiar nombre de la sede" onClick={() => { setLocationDraft(locationName); setLocationError(null); setEditingLocation(true); }}><MapPin size={15} /><span>{locationName}</span><ChevronDown size={15} /></button>
+        ) : (
+          <div className="location-selector"><MapPin size={15} /><span>{locationName}</span></div>
+        )}
         <button className={`open-register ${cashShift ? '' : 'closed'}`} type="button" onClick={() => setCashPanelOpen(true)}>
           <span className="status-dot" />
           {cashShift ? 'Caja abierta' : 'Caja cerrada'}
@@ -359,8 +399,9 @@ function App() {
           {(can('carta') || can('inventario')) && <p className="nav-label">Catálogo</p>}
           {can('carta') && <NavButton icon={<MenuIcon size={17} />} label="Carta" active={view === 'carta'} onClick={() => setView('carta')} />}
           {can('inventario') && <NavButton icon={<Boxes size={17} />} label="Inventario" active={view === 'inventario'} onClick={() => setView('inventario')} />}
-          {(can('marketing') || can('cuentas')) && <p className="nav-label">Relaciones</p>}
+          {(can('marketing') || can('cuentas') || can('lealtad')) && <p className="nav-label">Relaciones</p>}
           {can('marketing') && <NavButton icon={<Megaphone size={17} />} label="Marketing" active={view === 'marketing'} onClick={() => setView('marketing')} />}
+          {can('lealtad') && <NavButton icon={<Coffee size={17} />} label="Tarjeta de lealtad" active={view === 'lealtad'} onClick={() => setView('lealtad')} />}
           {can('cuentas') && <NavButton icon={<WalletCards size={17} />} label="Cuentas por cobrar" badge={creditPendingCount > 0 ? String(creditPendingCount) : undefined} active={view === 'cuentas'} onClick={() => setView('cuentas')} />}
           <p className="nav-label">Administración</p>
           {can('equipo') && <NavButton icon={<Users size={17} />} label="Equipo" active={view === 'equipo'} onClick={() => setView('equipo')} />}
@@ -379,13 +420,14 @@ function App() {
         <header className="topbar">
           <button className="nav-toggle" type="button" aria-label="Abrir menú" onClick={() => setNavOpen(true)}><MenuIcon size={22} /></button>
           <div className="mobile-brand"><span className="brand-mark">N</span>Nexora</div>
-          <div className="breadcrumb"><span>Laureles</span><span>/</span><strong>{view === 'inicio' ? 'Inicio' : view === 'salon' ? 'Salón' : view === 'caja' ? 'Caja' : view === 'cocina' ? 'Cocina' : view === 'inventario' ? 'Inventario' : view === 'perfil' ? 'Mi perfil' : view === 'equipo' ? 'Equipo' : view === 'horas' ? 'Horas' : view === 'ventas' ? 'Ventas' : view === 'gastos' ? 'Compras y gastos' : view === 'reportes' ? 'Reportes' : view === 'marketing' ? 'Marketing' : view === 'abiertos' ? 'Pedidos abiertos' : view === 'cuentas' ? 'Cuentas por cobrar' : 'Carta y pedidos'}</strong></div>
+          <div className="breadcrumb"><span>{locationName}</span><span>/</span><strong>{view === 'inicio' ? 'Inicio' : view === 'salon' ? 'Salón' : view === 'caja' ? 'Caja' : view === 'cocina' ? 'Cocina' : view === 'inventario' ? 'Inventario' : view === 'perfil' ? 'Mi perfil' : view === 'equipo' ? 'Equipo' : view === 'horas' ? 'Horas' : view === 'ventas' ? 'Ventas' : view === 'gastos' ? 'Compras y gastos' : view === 'reportes' ? 'Reportes' : view === 'marketing' ? 'Marketing' : view === 'abiertos' ? 'Pedidos abiertos' : view === 'cuentas' ? 'Cuentas por cobrar' : view === 'lealtad' ? 'Tarjeta de lealtad' : 'Carta y pedidos'}</strong></div>
           <div className="topbar-actions"><button className="icon-button" type="button" aria-label="Notificaciones"><Bell size={18} /></button><span className="language">ES</span><span className="avatar">{(profile?.display_name?.slice(0, 2) ?? 'MA').toUpperCase()}</span></div>
         </header>
 
         {shownView === 'inicio' && <Dashboard profile={profile} onNavigate={(nextView: View) => setView(nextView)} />}
         {shownView === 'salon' && <SalonView canChargeToCustomer={Boolean(profile && ['owner', 'manager', 'cashier', 'waiter'].includes(profile.role))} isManager={Boolean(profile && MANAGING_ROLES.includes(profile.role))} />}
         {shownView === 'caja' && <CashierOrders />}
+        {shownView === 'lealtad' && <LoyaltyView />}
         {shownView === 'cocina' && <KitchenBoard readOnly={kitchenViewOnly(profile?.role)} />}
         {shownView === 'inventario' && <InventoryView onImport={() => setImportOpen(true)} canManage={Boolean(profile && MANAGING_ROLES.includes(profile.role))} isKitchen={profile?.role === 'kitchen'} canSeeAlerts={Boolean(profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'kitchen' || profile.role === 'inventory'))} />}
         {importOpen && <InventoryImportDialog onClose={() => setImportOpen(false)} onImported={() => { setImportOpen(false); setView('inventario'); }} />}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Landmark, Banknote, CreditCard, RefreshCw, UserRound, XCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatCurrency } from '@/lib/format';
+import { fetchCreditCustomersBasic, type CreditCustomerBasic } from '@/lib/credit';
 import './cashier-orders.css';
 
 type PaymentMethod = 'cash' | 'bre_b' | 'card';
@@ -31,6 +32,9 @@ export function CashierOrders() {
   const [orders, setOrders] = useState<PendingOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [customers, setCustomers] = useState<CreditCustomerBasic[]>([]);
+
+  useEffect(() => { void fetchCreditCustomersBasic().then((r) => setCustomers(r.customers)); }, []);
 
   const loadOrders = useCallback(async (): Promise<void> => {
     setLoading(true);
@@ -67,14 +71,15 @@ export function CashierOrders() {
         <div className="cashier-empty"><CheckCircle2 size={28} /><strong>No hay pagos pendientes</strong><span>Los pedidos de clientes aparecerán aquí para aprobar el cobro.</span></div>
       ) : (
         <section className="cashier-list">
-          {orders.map((order: PendingOrder) => <PendingOrderCard key={order.id} order={order} onApproved={loadOrders} />)}
+          {orders.map((order: PendingOrder) => <PendingOrderCard key={order.id} order={order} customers={customers} onApproved={loadOrders} />)}
         </section>
       )}
     </div>
   );
 }
 
-function PendingOrderCard({ order, onApproved }: { order: PendingOrder; onApproved: () => Promise<void> }) {
+function PendingOrderCard({ order, customers, onApproved }: { order: PendingOrder; customers: CreditCustomerBasic[]; onApproved: () => Promise<void> }) {
+  const [creditCustomer, setCreditCustomer] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('cash');
   const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
@@ -93,6 +98,19 @@ function PendingOrderCard({ order, onApproved }: { order: PendingOrder; onApprov
     setBusy(false);
     if (rpcError) {
       setError(/motivo|pagos registrados|pendiente de pago|permiso|Solo caja/i.test(rpcError.message) ? rpcError.message : 'No pudimos rechazar el pedido. Actualiza la lista e inténtalo de nuevo.');
+      return;
+    }
+    await onApproved();
+  };
+
+  const approveOnCredit = async (): Promise<void> => {
+    setError(null);
+    if (!creditCustomer) { setError('Escoge el cliente al que se carga este pedido.'); return; }
+    setBusy(true);
+    const { error: rpcError } = await supabase.rpc('approve_nexora_order_on_credit', { order_id_input: order.id, customer_id_input: creditCustomer, note_input: null });
+    setBusy(false);
+    if (rpcError) {
+      setError(/Falta aplicar|PGRST202|Could not find/i.test(rpcError.message) ? 'Falta aplicar una actualización de la base de datos (archivo 39).' : approvalErrorMessage(rpcError.message));
       return;
     }
     await onApproved();
@@ -144,6 +162,18 @@ function PendingOrderCard({ order, onApproved }: { order: PendingOrder; onApprov
         <label className="cashier-reference">
           Referencia Bre-B
           <input value={reference} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setReference(event.target.value)} placeholder="Número de referencia de la transferencia" />
+        </label>
+      )}
+      {customers.length > 0 && (
+        <label className="cashier-reference">
+          O cargar a la cuenta de un cliente (sin cobrar ahora)
+          <span style={{ display: 'flex', gap: 8 }}>
+            <select value={creditCustomer} onChange={(event: React.ChangeEvent<HTMLSelectElement>) => setCreditCustomer(event.target.value)} style={{ flex: 1 }}>
+              <option value="">Escoger cliente...</option>
+              {customers.map((c) => <option key={c.customer_id} value={c.customer_id}>{c.name}</option>)}
+            </select>
+            <button className="outline-button" type="button" disabled={busy || !creditCustomer} onClick={() => void approveOnCredit()}>Aprobar a cuenta</button>
+          </span>
         </label>
       )}
       {error && <p className="auth-feedback error" role="alert">{error}</p>}

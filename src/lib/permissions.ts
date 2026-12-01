@@ -1,18 +1,18 @@
 /** Qué pantallas puede abrir cada rol. Es la fuente única: el menú, las pantallas y el inicio la usan. */
 export type ScreenId =
   | 'inicio' | 'carta' | 'salon' | 'caja' | 'cocina' | 'inventario' | 'ventas' | 'gastos' | 'reportes'
-  | 'marketing' | 'equipo' | 'horas' | 'abiertos' | 'cuentas' | 'perfil';
+  | 'marketing' | 'equipo' | 'horas' | 'abiertos' | 'cuentas' | 'lealtad' | 'perfil';
 
-const ALL: ScreenId[] = ['inicio', 'carta', 'salon', 'caja', 'cocina', 'inventario', 'ventas', 'gastos', 'reportes', 'marketing', 'equipo', 'horas', 'abiertos', 'cuentas', 'perfil'];
+const ALL: ScreenId[] = ['inicio', 'carta', 'salon', 'caja', 'cocina', 'inventario', 'ventas', 'gastos', 'reportes', 'marketing', 'equipo', 'horas', 'abiertos', 'cuentas', 'lealtad', 'perfil'];
 
 export const SCREENS_BY_ROLE: Record<string, ScreenId[]> = {
   owner: ALL,
   manager: ALL,
-  cashier: ['inicio', 'carta', 'salon', 'caja', 'abiertos', 'perfil'],
-  waiter: ['inicio', 'carta', 'salon', 'cocina', 'perfil'],
+  cashier: ['inicio', 'carta', 'salon', 'caja', 'abiertos', 'lealtad', 'perfil'],
+  waiter: ['inicio', 'carta', 'salon', 'cocina', 'lealtad', 'perfil'],
   kitchen: ['inicio', 'cocina', 'inventario', 'perfil'],
   inventory: ['inicio', 'inventario', 'perfil'],
-  marketing: ['inicio', 'marketing', 'perfil'],
+  marketing: ['inicio', 'marketing', 'lealtad', 'perfil'],
   auditor: ['inicio', 'perfil'],
 };
 
