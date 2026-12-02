@@ -2,7 +2,7 @@
 -- ANTES de correrlo:
 --   1. Debe estar desplegada la función "offsite-backup" con sus 3 secretos.
 --   2. Cambia las dos líneas marcadas con  <<< CAMBIAR  (dirección del proyecto y la contraseña que inventaste).
--- Se ejecuta todos los días a las 11:58 p. m. hora de Bogotá (04:58 UTC), 3 minutos después del respaldo interno.
+-- Se ejecuta todos los días a las 4:00 a. m. hora de Bogotá (09:00 UTC), 5 minutos después del respaldo interno.
 
 do $$
 declare
@@ -21,11 +21,11 @@ begin
 
   perform cron.unschedule(jobid) from cron.job where jobname = 'nexora_offsite_backup';
   perform cron.schedule(
-    'nexora_offsite_backup', '58 4 * * *',
+    'nexora_offsite_backup', '0 9 * * *',
     format($job$select net.http_post(url := %L, headers := jsonb_build_object('Content-Type','application/json','x-backup-secret',%L), body := '{}'::jsonb, timeout_milliseconds := 120000)$job$,
            v_url || '/functions/v1/offsite-backup', v_secret)
   );
-  raise notice 'Listo: el respaldo externo se enviará todos los días a las 11:58 p. m.';
+  raise notice 'Listo: el respaldo externo se enviará todos los días a las 4:00 a. m.';
 end $$;
 
 -- Para ver si ya corrió (al día siguiente): 

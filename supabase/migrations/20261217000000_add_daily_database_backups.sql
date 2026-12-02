@@ -5,7 +5,7 @@
   - nexora_run_backup(force): genera el respaldo del día (hora de Bogotá). Con force reemplaza el de hoy.
   - Borrado mensual: al generar un respaldo se borran los de hace más de un mes.
     Ejemplo: el 2 de enero se borra el respaldo del 1 de diciembre (el del 2 de diciembre sigue).
-  - Programación: pg_cron lo corre todos los días a las 11:55 p. m. (hora de Bogotá).
+  - Programación: pg_cron lo corre todos los días a las 3:55 a. m. (hora de Bogotá).
     Respaldo de seguridad: un trigger en nexora_orders crea el respaldo del día con el primer pedido
     si ese día todavía no hay uno (nunca bloquea un pedido si falla).
   - NO se copian: nexora_meta_connection (claves de Facebook/Instagram), los respaldos mismos
@@ -87,12 +87,12 @@ DROP TRIGGER IF EXISTS nexora_backup_on_first_order ON public.nexora_orders;
 CREATE TRIGGER nexora_backup_on_first_order AFTER INSERT ON public.nexora_orders
   FOR EACH STATEMENT EXECUTE FUNCTION public.nexora_backup_on_first_order();
 
--- Programación diaria a las 11:55 p. m. de Bogotá (04:55 UTC). Si pg_cron no está disponible, se ignora sin error.
+-- Programación diaria a las 3:55 a. m. de Bogotá (08:55 UTC). Si pg_cron no está disponible, se ignora sin error.
 DO $$
 BEGIN
   CREATE EXTENSION IF NOT EXISTS pg_cron;
   PERFORM cron.unschedule(jobid) FROM cron.job WHERE jobname = 'nexora_daily_backup';
-  PERFORM cron.schedule('nexora_daily_backup', '55 4 * * *', 'select public.nexora_run_backup(true)');
+  PERFORM cron.schedule('nexora_daily_backup', '55 8 * * *', 'select public.nexora_run_backup(true)');
 EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'pg_cron no disponible (%). El respaldo se hará con el primer pedido de cada día.', SQLERRM;
 END $$;
