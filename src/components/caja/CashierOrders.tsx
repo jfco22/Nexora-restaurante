@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Landmark, Banknote, CreditCard, RefreshCw, UserRound, XCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatCurrency } from '@/lib/format';
+import { changeSaleDate } from '@/lib/finance';
 import { fetchCreditCustomersBasic, type CreditCustomerBasic } from '@/lib/credit';
 import './cashier-orders.css';
 
@@ -28,7 +29,7 @@ const approvalErrorMessage = (raw: string): string => {
   return 'No pudimos aprobar el pago. Revisa la caja e inténtalo de nuevo.';
 };
 
-export function CashierOrders() {
+export function CashierOrders({ isManager = false }: { isManager?: boolean }) {
   const [orders, setOrders] = useState<PendingOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -71,14 +72,18 @@ export function CashierOrders() {
         <div className="cashier-empty"><CheckCircle2 size={28} /><strong>No hay pagos pendientes</strong><span>Los pedidos de clientes aparecerán aquí para aprobar el cobro.</span></div>
       ) : (
         <section className="cashier-list">
-          {orders.map((order: PendingOrder) => <PendingOrderCard key={order.id} order={order} customers={customers} onApproved={loadOrders} />)}
+          {orders.map((order: PendingOrder) => <PendingOrderCard key={order.id} order={order} customers={customers} isManager={isManager} onApproved={loadOrders} />)}
         </section>
       )}
     </div>
   );
 }
 
-function PendingOrderCard({ order, customers, onApproved }: { order: PendingOrder; customers: CreditCustomerBasic[]; onApproved: () => Promise<void> }) {
+const nowBogotaLocal = (): string => new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 16);
+
+function PendingOrderCard({ order, customers, isManager, onApproved }: { order: PendingOrder; customers: CreditCustomerBasic[]; isManager: boolean; onApproved: () => Promise<void> }) {
+  const [saleDate, setSaleDate] = useState('');
+  const [approvedWithError, setApprovedWithError] = useState(false);
   const [creditCustomer, setCreditCustomer] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('cash');
   const [reference, setReference] = useState('');
@@ -124,16 +129,27 @@ function PendingOrderCard({ order, customers, onApproved }: { order: PendingOrde
       return;
     }
     setBusy(true);
-    const { error: rpcError } = await supabase.rpc('approve_nexora_order_payment', {
+    const { data, error: rpcError } = await supabase.rpc('approve_nexora_order_payment', {
       order_id_input: order.id,
       method_input: method,
       reference_input: method === 'bre_b' ? cleanReference : null,
     });
-    setBusy(false);
     if (rpcError) {
+      setBusy(false);
       setError(approvalErrorMessage(rpcError.message));
       return;
     }
+    if (isManager && saleDate) {
+      const row = (Array.isArray(data) ? data[0] : data) as { payment_id?: string } | null;
+      const failure = row?.payment_id ? await changeSaleDate(row.payment_id, saleDate, 'Fecha indicada al aprobar en Caja') : 'No se encontró el pago aprobado.';
+      if (failure) {
+        setBusy(false);
+        setApprovedWithError(true);
+        setError(`El pago quedó aprobado, pero no se pudo cambiar la fecha: ${failure} Puedes cambiarla desde Ventas.`);
+        return;
+      }
+    }
+    setBusy(false);
     await onApproved();
   };
 
@@ -164,6 +180,12 @@ function PendingOrderCard({ order, customers, onApproved }: { order: PendingOrde
           <input value={reference} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setReference(event.target.value)} placeholder="Número de referencia de la transferencia" />
         </label>
       )}
+      {isManager && (
+        <label className="cashier-reference">
+          Fecha de la venta (opcional, si se registró otro día)
+          <input type="datetime-local" value={saleDate} max={nowBogotaLocal()} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setSaleDate(event.target.value)} />
+        </label>
+      )}
       {customers.length > 0 && (
         <label className="cashier-reference">
           O cargar a la cuenta de un cliente (sin cobrar ahora)
@@ -177,7 +199,9 @@ function PendingOrderCard({ order, customers, onApproved }: { order: PendingOrde
         </label>
       )}
       {error && <p className="auth-feedback error" role="alert">{error}</p>}
-      {rejecting ? (
+      {approvedWithError ? (
+        <div className="cashier-card-actions"><button className="primary-button" type="button" onClick={() => void onApproved()}>Entendido</button></div>
+      ) : rejecting ? (
         <div className="cashier-reject">
           <label className="cashier-reference">
             Motivo del rechazo

@@ -426,7 +426,7 @@ function App() {
 
         {shownView === 'inicio' && <Dashboard profile={profile} onNavigate={(nextView: View) => setView(nextView)} />}
         {shownView === 'salon' && <SalonView canChargeToCustomer={Boolean(profile && ['owner', 'manager', 'cashier', 'waiter'].includes(profile.role))} isManager={Boolean(profile && MANAGING_ROLES.includes(profile.role))} />}
-        {shownView === 'caja' && <CashierOrders />}
+        {shownView === 'caja' && <CashierOrders isManager={isManagerRole} />}
         {shownView === 'lealtad' && <LoyaltyView />}
         {shownView === 'cocina' && <KitchenBoard readOnly={kitchenViewOnly(profile?.role)} />}
         {shownView === 'inventario' && <InventoryView onImport={() => setImportOpen(true)} canManage={Boolean(profile && MANAGING_ROLES.includes(profile.role))} isKitchen={profile?.role === 'kitchen'} canSeeAlerts={Boolean(profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'kitchen' || profile.role === 'inventory'))} />}
