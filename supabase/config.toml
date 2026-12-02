@@ -1,2 +1,5 @@
 [functions.create-staff-user]
 verify_jwt = false
+
+[functions.offsite-backup]
+verify_jwt = false
