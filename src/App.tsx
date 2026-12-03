@@ -64,7 +64,8 @@ import { MarketingView } from '@/components/marketing/MarketingView';
 import { ShiftPill } from '@/components/horas/ShiftPill';
 import { DeviceGate } from '@/components/horas/DeviceGate';
 import { useWorkTracking } from '@/lib/useWorkTracking';
-import { deviceRequiredFor } from '@/lib/workTime';
+import { deviceRequiredFor, getDeviceToken } from '@/lib/workTime';
+import { checkDevice } from '@/lib/workTimeApi';
 import { readCache, writeCache } from '@/lib/offline/cache';
 import { addSale, newClientId, removeSale, methodLabel, type OfflineMethod, type OfflineSale } from '@/lib/offline/salesStore';
 import { useConnectivity, useOfflineSales } from '@/lib/offline/useOffline';
@@ -578,6 +579,17 @@ function GuestExperience({ products, options, onSubmitOrder }: { products: Produ
   return <main className="guest-shell"><header className="guest-header"><div className="brand-lockup"><span className="brand-mark">T</span><span>El Taita</span></div><span>Menú del restaurante</span></header><div className="guest-content"><div className="guest-intro"><p className="eyebrow">Cliente invitado</p><h1>Elige lo que quieres disfrutar</h1><p className="muted">No necesitas crear una cuenta. Solo te pediremos unos datos al confirmar.</p></div><MenuOrders products={products} options={productOptions} cart={cart} cartCount={cartCount} cartTotal={cartTotal} category={category} filteredProducts={filteredProducts} orderMessage={null} onCategoryChange={setCategory} onSearchChange={setSearch} onUpdateCart={updateCart} onSubmitOrder={placeGuestOrder} /></div><div className="guest-checkout"><label>Nombre<input value={guestName} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setGuestName(event.target.value)} placeholder="Tu nombre" /></label><label>Teléfono <span>(opcional)</span><input value={guestPhone} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setGuestPhone(event.target.value)} placeholder="300 000 0000" /></label><p className="guest-payment-note">Confirmas tu pedido y pagas en caja con efectivo, tarjeta o Bre-B. La cocina lo prepara cuando el pago queda aprobado.</p>{message && <p className={`guest-message ${message.tone}`} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</p>}</div></main>;
 }
 
+const LOGIN_DENIED_KEY = 'nexora.login-denied';
+const DEVICE_DENIED_TEXT = 'Este equipo no está autorizado para el personal. Pídele al propietario o a un gerente que lo autorice en Horas → Equipos autorizados, o entra desde el equipo del restaurante.';
+
+function readLoginDenied(): string | null {
+  try {
+    const text = sessionStorage.getItem(LOGIN_DENIED_KEY);
+    if (text) sessionStorage.removeItem(LOGIN_DENIED_KEY);
+    return text;
+  } catch { return null; }
+}
+
 function AuthScreen({ onGuestAccess, onForgotPassword }: { onGuestAccess: () => void; onForgotPassword: () => void }) {
   const [isSignUp, setIsSignUp] = useState(false);
   const [displayName, setDisplayName] = useState('');
@@ -585,7 +597,7 @@ function AuthScreen({ onGuestAccess, onForgotPassword }: { onGuestAccess: () => 
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => readLoginDenied());
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -605,8 +617,21 @@ function AuthScreen({ onGuestAccess, onForgotPassword }: { onGuestAccess: () => 
         setMessage('La cuenta fue creada. Revisa tu correo si se solicita confirmar la dirección.');
       }
     } else {
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      if (signInError) setError('El correo o la contraseña no son correctos.');
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (signInError) {
+        setError('El correo o la contraseña no son correctos.');
+      } else if (signInData.user) {
+        // Personal de operación: solo puede entrar desde un equipo autorizado (propietario y gerente entran desde cualquiera).
+        const { data: roleRow } = await supabase.from('nexora_profiles').select('role').eq('id', signInData.user.id).maybeSingle();
+        if (roleRow && deviceRequiredFor((roleRow as { role: string }).role)) {
+          const check = await checkDevice(getDeviceToken());
+          if (check.status === 'none') {
+            try { sessionStorage.setItem(LOGIN_DENIED_KEY, DEVICE_DENIED_TEXT); } catch { /* sin almacenamiento */ }
+            await supabase.auth.signOut();
+            setError(DEVICE_DENIED_TEXT);
+          }
+        }
+      }
     }
 
     setBusy(false);
