@@ -29,7 +29,7 @@ const elapsedMinutes = (iso: string): number => Math.max(0, Math.floor((Date.now
 const ticketSteps = (ticket: KitchenTicket): { label: string; done: boolean }[] => {
   const reached = (status: string): boolean => statusOrder.indexOf(ticket.status) >= statusOrder.indexOf(status);
   return [
-    { label: 'Pago aprobado', done: ticket.payment_status === 'paid' },
+    { label: ticket.payment_status === 'staff_meal' ? 'Comida del equipo aprobada' : 'Pago aprobado', done: ticket.payment_status === 'paid' || ticket.payment_status === 'staff_meal' },
     { label: 'Aceptado por cocina', done: reached('accepted') },
     { label: 'Preparado', done: reached('ready') },
     { label: 'Entregado', done: false },

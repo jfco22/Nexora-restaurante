@@ -1,0 +1,25 @@
+.staff-meals { display: flex; flex-direction: column; gap: 16px; }
+.meal-box { background: #fff; border: 1px solid #e3e8e4; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.meal-box h2 { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+.meal-box input { padding: 11px 12px; border: 1px solid #d9e0da; border-radius: 10px; font: inherit; background: #fff; min-width: 0; }
+.meal-box label { display: flex; flex-direction: column; gap: 6px; font-size: .76rem; font-weight: 600; color: #4e5b52; }
+.meal-box .primary-button { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+.meal-products { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow: auto; display: flex; flex-direction: column; border: 1px solid #edf0ed; border-radius: 10px; }
+.meal-products li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #edf0ed; }
+.meal-products li:last-child { border-bottom: 0; }
+.meal-qty { display: inline-flex; align-items: center; gap: 10px; }
+.meal-qty button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #d3dbd5; background: #fff; display: grid; place-items: center; cursor: pointer; }
+.meal-qty button:disabled { opacity: .4; cursor: default; }
+.meal-qty b { min-width: 20px; text-align: center; }
+.meal-count { background: #fff4d6; color: #7a5200; border-radius: 999px; padding: 2px 9px; font-size: .75rem; }
+.meal-card { border: 1px solid #e3e8e4; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.meal-card header { display: flex; flex-direction: column; gap: 2px; }
+.meal-card header small, .meal-history small { color: #5d6a62; display: block; }
+.meal-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.meal-actions input { flex: 1 1 160px; }
+.meal-actions .primary-button, .meal-actions .outline-button { display: inline-flex; align-items: center; gap: 6px; }
+.meal-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.meal-history li { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; border-bottom: 1px solid #edf0ed; padding-bottom: 10px; }
+.meal-status { font-size: .78rem; font-weight: 700; border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+.meal-status.approved { background: #e2f3e7; color: #1d6b3a; }
+.meal-status.rejected { background: #fbe4e1; color: #9b2c20; }

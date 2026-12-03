@@ -33,6 +33,7 @@ export const expenseCategories = {
   publicidad: 'Publicidad',
   insumos_varios: 'Insumos varios (aseo, desechables)',
   otros: 'Otros',
+  comida_personal: 'Comida al personal',
 } as const;
 export type ExpenseCategory = keyof typeof expenseCategories;
 
