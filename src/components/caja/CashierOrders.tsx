@@ -124,15 +124,11 @@ function PendingOrderCard({ order, customers, isManager, onApproved }: { order: 
   const approve = async (): Promise<void> => {
     setError(null);
     const cleanReference = reference.trim();
-    if (method === 'bre_b' && !cleanReference) {
-      setError('Escribe la referencia de la transferencia Bre-B para aprobar.');
-      return;
-    }
     setBusy(true);
     const { data, error: rpcError } = await supabase.rpc('approve_nexora_order_payment', {
       order_id_input: order.id,
       method_input: method,
-      reference_input: method === 'bre_b' ? cleanReference : null,
+      reference_input: method === 'bre_b' && cleanReference ? cleanReference : null,
     });
     if (rpcError) {
       setBusy(false);
@@ -176,7 +172,7 @@ function PendingOrderCard({ order, customers, isManager, onApproved }: { order: 
       </div>
       {method === 'bre_b' && (
         <label className="cashier-reference">
-          Referencia Bre-B
+          Referencia Bre-B (opcional)
           <input value={reference} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setReference(event.target.value)} placeholder="Número de referencia de la transferencia" />
         </label>
       )}
