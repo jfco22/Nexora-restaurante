@@ -50,7 +50,7 @@ export type ReportSummary = {
   by_method: { method: string; total: number; count: number }[];
   by_day: { day: string; total: number; count: number }[];
   top_products: { name: string; quantity: number; total: number }[];
-  purchases_total: number; expenses_total: number; work_paid_total: number; result: number;
+  purchases_total: number; expenses_total: number; work_paid_total: number; staff_meals_total?: number; result: number;
   expenses_by_category: { category: ExpenseCategory; total: number }[];
 };
 

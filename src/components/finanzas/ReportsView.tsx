@@ -79,9 +79,10 @@ export function ReportsView({ onOpenSales }: { onOpenSales: () => void }) {
             <div className="fin-card"><span>Compras de insumos</span><strong>{formatCurrency(Number(summary.purchases_total))}</strong><small>según el inventario</small></div>
             <div className="fin-card"><span>Gastos</span><strong>{formatCurrency(Number(summary.expenses_total))}</strong></div>
             <div className="fin-card"><span>Horas pagadas</span><strong>{formatCurrency(Number(summary.work_paid_total))}</strong><small>pagos al personal</small></div>
+            <div className="fin-card"><span>Comida al personal</span><strong>{formatCurrency(Number(summary.staff_meals_total ?? 0))}</strong><small>informativo · ya incluido en compras</small></div>
             <div className={`fin-card ${Number(summary.result) < 0 ? 'negative' : 'positive'}`}><span>Queda</span><strong>{formatCurrency(Number(summary.result))}</strong><small>ventas − {formatCurrency(costs)}</small></div>
           </div>
-          <p className="fin-note">"Queda" es una cuenta simple de caja: ventas menos compras, gastos y horas pagadas del período. No descuenta el costo del inventario que ya tenías.</p>
+          <p className="fin-note">"Queda" es una cuenta simple de caja: ventas menos compras, gastos y horas pagadas del período. No descuenta el costo del inventario que ya tenías. La comida al personal se muestra aparte porque su costo ya está en las compras de insumos.</p>
 
           <div className="fin-split">
             <section className="panel">
