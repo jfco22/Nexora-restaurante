@@ -10,6 +10,15 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const json = (body: unknown, status: number): Response =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
+// Limpia espacios, saltos de línea y comillas que se cuelan al pegar un secreto.
+const clean = (value: string): string => value.trim().replace(/^["']+|["']+$/g, "").trim();
+
+// Describe la clave sin revelarla (para diagnosticar errores de "Invalid API key").
+const describeKey = (key: string): string => {
+  const kind = key.startsWith("eyJ") ? "JWT (clave antigua)" : key.startsWith("sb_secret_") ? "sb_secret (clave nueva, correcta)" : key.startsWith("sb_publishable_") ? "sb_publishable (INCORRECTA: es la pública)" : "formato desconocido";
+  return `${kind}, ${key.length} caracteres`;
+};
+
 const sameSecret = (a: string, b: string): boolean => {
   if (!a || !b || a.length !== b.length) return false;
   let diff = 0;
@@ -21,11 +30,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
   try {
     if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
 
-    const cronSecret = Deno.env.get("BACKUP_CRON_SECRET") ?? "";
-    if (!sameSecret(req.headers.get("x-backup-secret") ?? "", cronSecret)) return json({ error: "No autorizado" }, 401);
+    const cronSecret = clean(Deno.env.get("BACKUP_CRON_SECRET") ?? "");
+    if (!sameSecret(clean(req.headers.get("x-backup-secret") ?? ""), cronSecret)) return json({ error: "No autorizado" }, 401);
 
-    const targetUrl = Deno.env.get("BACKUP_TARGET_URL") ?? "";
-    const targetKey = Deno.env.get("BACKUP_TARGET_SERVICE_KEY") ?? "";
+    const targetUrl = clean(Deno.env.get("BACKUP_TARGET_URL") ?? "").replace(/\/+$/, "");
+    const targetKey = clean(Deno.env.get("BACKUP_TARGET_SERVICE_KEY") ?? "");
     if (!targetUrl || !targetKey) return json({ error: "Faltan BACKUP_TARGET_URL o BACKUP_TARGET_SERVICE_KEY" }, 500);
 
     const source = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
@@ -59,7 +68,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
       payload: b.payload,
       saved_at: new Date().toISOString(),
     }, { onConflict: "backup_date" });
-    if (saved.error) return json({ error: `No se pudo guardar en el proyecto de respaldo: ${saved.error.message}` }, 500);
+    if (saved.error) return json({
+      error: `No se pudo guardar en el proyecto de respaldo: ${saved.error.message}`,
+      diagnostico: { proyecto_de_respaldo: targetUrl.replace(/^https?:\/\//, ""), clave: describeKey(targetKey) },
+    }, 500);
 
     // 4. Borrado mensual en el proyecto de respaldo (se conservan 31 días).
     const cutoff = new Date(`${b.backup_date}T12:00:00Z`);
