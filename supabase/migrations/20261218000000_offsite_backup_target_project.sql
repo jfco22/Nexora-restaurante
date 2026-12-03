@@ -11,6 +11,8 @@ create table if not exists public.nexora_offsite_backups (
 );
 alter table public.nexora_offsite_backups enable row level security;
 revoke all on public.nexora_offsite_backups from anon, authenticated;
+grant usage on schema public to service_role;
+grant all on public.nexora_offsite_backups to service_role;
 
 -- Para ver lo que ha llegado:
 select backup_date, saved_at, tables_count as tablas, rows_count as filas, pg_size_pretty(size_bytes) as tamano from public.nexora_offsite_backups order by backup_date desc;
