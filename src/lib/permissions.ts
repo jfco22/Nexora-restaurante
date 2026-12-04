@@ -9,7 +9,7 @@ export const SCREENS_BY_ROLE: Record<string, ScreenId[]> = {
   owner: ALL,
   manager: ALL,
   cashier: ['inicio', 'carta', 'salon', 'caja', 'abiertos', 'lealtad', 'perfil'],
-  waiter: ['inicio', 'carta', 'salon', 'cocina', 'lealtad', 'perfil'],
+  waiter: ['inicio', 'carta', 'salon', 'caja', 'cocina', 'lealtad', 'perfil'],
   kitchen: ['inicio', 'cocina', 'inventario', 'perfil'],
   inventory: ['inicio', 'inventario', 'perfil'],
   marketing: ['inicio', 'marketing', 'lealtad', 'perfil'],
@@ -25,3 +25,6 @@ export const canSeeMoneyFigures = (role: string | null | undefined): boolean => 
 
 /** Solo ver el tablero de cocina, sin avanzar pedidos. */
 export const kitchenViewOnly = (role: string | null | undefined): boolean => role === 'waiter';
+
+/** Solo ver la caja (pedidos por cobrar y turno), sin aprobar ni abrir/cerrar. */
+export const cashViewOnly = (role: string | null | undefined): boolean => role === 'waiter';

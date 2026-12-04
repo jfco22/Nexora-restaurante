@@ -30,7 +30,7 @@ import {
   X,
   Banknote,
 } from 'lucide-react';
-import { canOpen, canSeeMoneyFigures, kitchenViewOnly, type ScreenId } from '@/lib/permissions';
+import { canOpen, canSeeMoneyFigures, cashViewOnly, kitchenViewOnly, type ScreenId } from '@/lib/permissions';
 import { OPENED_FROM_RECOVERY_LINK, RECOVERY_LINK_PROBLEM, supabase } from '@/lib/supabase';
 import { formatCurrency } from '@/lib/format';
 import { SalonView } from '@/components/salon/SalonView';
@@ -419,7 +419,7 @@ function App() {
         <button className="profile" type="button" onClick={() => { setView('perfil'); setNavOpen(false); }}><span className="avatar">{(profile?.display_name?.slice(0, 2) ?? session?.user.email?.slice(0, 2) ?? 'NX').toUpperCase()}</span><div><strong>{profile?.display_name ?? session?.user.email ?? 'Usuario Nexora'}</strong><small>{roleLabels[profile?.role ?? 'owner'] ?? 'Propietario'} · Ver perfil</small></div><LogOut size={15} /></button>
       </aside>
 
-      {cashPanelOpen && <CashShiftPanel shift={cashShift} onChanged={refreshCashShift} onClose={() => setCashPanelOpen(false)} />}
+      {cashPanelOpen && <CashShiftPanel shift={cashShift} onChanged={refreshCashShift} onClose={() => setCashPanelOpen(false)} readOnly={cashViewOnly(profile?.role)} />}
 
       <main className="main-content">
         <header className="topbar">
@@ -431,7 +431,7 @@ function App() {
 
         {shownView === 'inicio' && <Dashboard profile={profile} onNavigate={(nextView: View) => setView(nextView)} />}
         {shownView === 'salon' && <SalonView canChargeToCustomer={Boolean(profile && ['owner', 'manager', 'cashier', 'waiter'].includes(profile.role))} isManager={Boolean(profile && MANAGING_ROLES.includes(profile.role))} />}
-        {shownView === 'caja' && <CashierOrders isManager={isManagerRole} />}
+        {shownView === 'caja' && <CashierOrders isManager={isManagerRole} readOnly={cashViewOnly(profile?.role)} />}
         {shownView === 'lealtad' && <LoyaltyView />}
         {shownView === 'comidas' && profile && MANAGING_ROLES.includes(profile.role) && <StaffMealsView />}
         {shownView === 'cocina' && <KitchenBoard readOnly={kitchenViewOnly(profile?.role)} />}

@@ -14,6 +14,7 @@ type CashShiftPanelProps = {
   shift: CashShiftSummary | null;
   onChanged: () => Promise<void>;
   onClose: () => void;
+  readOnly?: boolean;
 };
 
 const isWholeAmount = (value: string, minimum: number): boolean => {
@@ -21,11 +22,13 @@ const isWholeAmount = (value: string, minimum: number): boolean => {
   return value.trim() !== '' && Number.isInteger(parsed) && parsed >= minimum;
 };
 
-export function CashShiftPanel({ shift, onChanged, onClose }: CashShiftPanelProps) {
+export function CashShiftPanel({ shift, onChanged, onClose, readOnly = false }: CashShiftPanelProps) {
   const [closedShift, setClosedShift] = useState<ClosedShift | null>(null);
 
   let content: React.ReactNode;
-  if (closedShift) {
+  if (readOnly) {
+    content = <p className="muted" style={{ padding: 16 }}>{shift ? `La caja está abierta desde ${formatOpenedAt(shift.opened_at)}. Solo caja y administración pueden abrirla o cerrarla.` : 'La caja está cerrada. Solo caja y administración pueden abrirla.'}</p>;
+  } else if (closedShift) {
     content = <ClosedShiftResult result={closedShift} onDone={onClose} />;
   } else if (shift) {
     content = <OpenShiftView shift={shift} onClosed={setClosedShift} onChanged={onChanged} />;
@@ -39,7 +42,7 @@ export function CashShiftPanel({ shift, onChanged, onClose }: CashShiftPanelProp
         <header className="account-header">
           <div>
             <p className="eyebrow">Caja</p>
-            <h2>{closedShift ? 'Caja cerrada' : shift ? 'Turno abierto' : 'Abrir caja'}</h2>
+            <h2>{readOnly ? 'Estado de la caja' : closedShift ? 'Caja cerrada' : shift ? 'Turno abierto' : 'Abrir caja'}</h2>
           </div>
           <button className="icon-button" type="button" aria-label="Cerrar" onClick={onClose}><X size={17} /></button>
         </header>

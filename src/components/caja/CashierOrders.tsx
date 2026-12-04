@@ -29,7 +29,7 @@ const approvalErrorMessage = (raw: string): string => {
   return 'No pudimos aprobar el pago. Revisa la caja e inténtalo de nuevo.';
 };
 
-export function CashierOrders({ isManager = false }: { isManager?: boolean }) {
+export function CashierOrders({ isManager = false, readOnly = false }: { isManager?: boolean; readOnly?: boolean }) {
   const [orders, setOrders] = useState<PendingOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -72,7 +72,7 @@ export function CashierOrders({ isManager = false }: { isManager?: boolean }) {
         <div className="cashier-empty"><CheckCircle2 size={28} /><strong>No hay pagos pendientes</strong><span>Los pedidos de clientes aparecerán aquí para aprobar el cobro.</span></div>
       ) : (
         <section className="cashier-list">
-          {orders.map((order: PendingOrder) => <PendingOrderCard key={order.id} order={order} customers={customers} isManager={isManager} onApproved={loadOrders} />)}
+          {orders.map((order: PendingOrder) => <PendingOrderCard key={order.id} order={order} customers={customers} isManager={isManager} readOnly={readOnly} onApproved={loadOrders} />)}
         </section>
       )}
     </div>
@@ -81,7 +81,7 @@ export function CashierOrders({ isManager = false }: { isManager?: boolean }) {
 
 const nowBogotaLocal = (): string => new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 16);
 
-function PendingOrderCard({ order, customers, isManager, onApproved }: { order: PendingOrder; customers: CreditCustomerBasic[]; isManager: boolean; onApproved: () => Promise<void> }) {
+function PendingOrderCard({ order, customers, isManager, readOnly, onApproved }: { order: PendingOrder; customers: CreditCustomerBasic[]; isManager: boolean; readOnly: boolean; onApproved: () => Promise<void> }) {
   const [saleDate, setSaleDate] = useState('');
   const [approvedWithError, setApprovedWithError] = useState(false);
   const [creditCustomer, setCreditCustomer] = useState('');
@@ -163,6 +163,7 @@ function PendingOrderCard({ order, customers, isManager, onApproved }: { order: 
           <li key={index}><b>{item.quantity}×</b> {item.product_name}</li>
         ))}
       </ul>
+      {readOnly ? <p className="muted">Pendiente de cobro en caja.</p> : (<>
       <div className="cashier-methods" role="radiogroup" aria-label="Medio de pago">
         {methodOptions.map((option) => (
           <button key={option.value} type="button" role="radio" aria-checked={method === option.value} className={method === option.value ? 'selected' : ''} onClick={() => setMethod(option.value)}>
@@ -216,6 +217,7 @@ function PendingOrderCard({ order, customers, isManager, onApproved }: { order: 
           </button>
         </div>
       )}
+      </>)}
     </article>
   );
 }
