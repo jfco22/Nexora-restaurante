@@ -628,7 +628,7 @@ function AuthScreen({ onGuestAccess, onForgotPassword }: { onGuestAccess: () => 
     } else {
       const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (signInError) {
-        setError('El correo o la contraseña no son correctos.');
+        setError(/banned/i.test(signInError.message) ? 'Este usuario está desactivado. Habla con el administrador.' : 'El correo o la contraseña no son correctos.');
       } else if (signInData.user) {
         // Personal de operación: solo puede entrar desde un equipo autorizado (propietario y gerente entran desde cualquiera).
         const { data: roleRow } = await supabase.from('nexora_profiles').select('role').eq('id', signInData.user.id).maybeSingle();

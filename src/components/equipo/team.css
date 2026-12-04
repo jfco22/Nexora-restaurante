@@ -113,3 +113,4 @@
   .team-role-select { width: 100%; }
   .team-role-select select { width: 100%; min-width: 0; }
 }
+.team-row-actions { display: flex; gap: 6px; margin-left: 8px; }

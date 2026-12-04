@@ -33,6 +33,64 @@ const parseInput = (raw: unknown): StaffInput | string => {
   return { email, password, display_name: displayName, role };
 };
 
+type AdminClient = ReturnType<typeof createClient>;
+
+/** Editar, desactivar, reactivar o eliminar a un miembro del equipo. */
+async function manageUser(admin: AdminClient, callerId: string, callerRole: string, action: string, body: Record<string, unknown>): Promise<Response> {
+  const targetId = typeof body.target_user_id === "string" ? body.target_user_id : "";
+  if (!/^[0-9a-f-]{36}$/i.test(targetId)) return json({ error: "Usuario no válido" }, 400);
+  if (!["update", "deactivate", "reactivate", "delete"].includes(action)) return json({ error: "Acción no válida" }, 400);
+  if (targetId === callerId && action !== "update") return json({ error: "No puedes desactivar ni eliminar tu propio usuario" }, 400);
+
+  const { data: target } = await admin.from("nexora_profiles").select("role").eq("id", targetId).maybeSingle();
+  if (!target) return json({ error: "No se encontró el usuario" }, 404);
+  if (target.role === "owner" && callerRole !== "owner") return json({ error: "Solo un propietario puede modificar a otro propietario" }, 403);
+
+  if (action === "update") {
+    const displayName = typeof body.display_name === "string" ? body.display_name.trim() : "";
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = typeof body.password === "string" ? body.password : "";
+    if (displayName.length < 1 || displayName.length > 80) return json({ error: "El nombre debe tener entre 1 y 80 caracteres" }, 400);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Escribe un correo electrónico válido" }, 400);
+    if (password && (password.length < 6 || password.length > 72)) return json({ error: "La contraseña debe tener entre 6 y 72 caracteres" }, 400);
+    const changes: Record<string, unknown> = { user_metadata: { display_name: displayName } };
+    if (email) { changes.email = email; changes.email_confirm = true; }
+    if (password) changes.password = password;
+    const { error: authError } = await admin.auth.admin.updateUserById(targetId, changes);
+    if (authError) {
+      console.error("create-staff-user: update failed", authError);
+      const lower = (authError.message ?? "").toLowerCase();
+      if (lower.includes("already")) return json({ error: "Ya existe un usuario con ese correo" }, 409);
+      if (lower.includes("password")) return json({ error: "La contraseña no cumple las reglas de seguridad" }, 400);
+      return json({ error: "No pudimos actualizar el usuario" }, 500);
+    }
+    const { error: profileError } = await admin.from("nexora_profiles").update({ display_name: displayName, updated_at: new Date().toISOString() }).eq("id", targetId);
+    if (profileError) return json({ error: "Se actualizó el acceso, pero no el nombre del perfil" }, 500);
+    return json({ ok: true }, 200);
+  }
+
+  if (action === "deactivate" || action === "reactivate") {
+    const { error } = await admin.auth.admin.updateUserById(targetId, { ban_duration: action === "deactivate" ? "876000h" : "none" });
+    if (error) { console.error("create-staff-user: ban failed", error); return json({ error: "No pudimos cambiar el estado del usuario" }, 500); }
+    return json({ ok: true }, 200);
+  }
+
+  // Eliminar borra en cascada las horas y pagos de trabajo; por eso solo se permite si la persona no tiene historial.
+  const checks: Array<[string, string]> = [["nexora_work_sessions", "user_id"], ["nexora_work_payments", "user_id"], ["nexora_cash_shifts", "opened_by"], ["nexora_payments", "recorded_by"]];
+  for (const [table, column] of checks) {
+    const { count, error: countError } = await admin.from(table).select("*", { count: "exact", head: true }).eq(column, targetId);
+    if (countError || (count ?? 0) > 0) {
+      return json({ error: "No se puede eliminar: esta persona tiene historial (horas, pagos o ventas). Usa Desactivar: no podrá entrar y el historial se conserva.", code: "has_history" }, 409);
+    }
+  }
+  const { error } = await admin.auth.admin.deleteUser(targetId);
+  if (error) {
+    console.error("create-staff-user: delete failed", error);
+    return json({ error: "No se pudo eliminar: esta persona tiene historial (pedidos, ventas u horas). Usa Desactivar para que no pueda entrar sin perder el historial.", code: "has_history" }, 409);
+  }
+  return json({ ok: true }, 200);
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -69,7 +127,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return json({ error: "No tienes permiso para crear usuarios" }, 403);
     }
 
-    const parsed = parseInput(await req.json().catch(() => null));
+    const raw: unknown = await req.json().catch(() => null);
+    const action = raw && typeof raw === "object" && typeof (raw as Record<string, unknown>).action === "string" ? String((raw as Record<string, unknown>).action) : "create";
+    if (action !== "create") {
+      return await manageUser(admin, callerId, caller.role, action, raw as Record<string, unknown>);
+    }
+
+    const parsed = parseInput(raw);
     if (typeof parsed === "string") {
       return json({ error: parsed }, 400);
     }

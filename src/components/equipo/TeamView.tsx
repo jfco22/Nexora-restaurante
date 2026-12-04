@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { UserPlus } from 'lucide-react';
+import { Pencil, Power, Trash2, UserPlus } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { roleLabels } from '@/lib/staffRoles';
 import { CreateStaffDialog } from '@/components/equipo/CreateStaffDialog';
+import { EditStaffDialog } from '@/components/equipo/EditStaffDialog';
+import { manageStaff } from '@/lib/staffAdmin';
 import '@/components/equipo/team.css';
 
-type StaffMember = { user_id: string; display_name: string; role: string; email: string | null; created_at: string };
+type StaffMember = { user_id: string; display_name: string; role: string; email: string | null; created_at: string; is_active?: boolean };
 
 type TeamViewProps = { currentUserId: string; callerRole: string };
 
@@ -17,6 +19,7 @@ export function TeamView({ currentUserId, callerRole }: TeamViewProps) {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [editing, setEditing] = useState<StaffMember | null>(null);
 
   const loadMembers = useCallback(async (): Promise<void> => {
     setLoading(true);
@@ -51,6 +54,19 @@ export function TeamView({ currentUserId, callerRole }: TeamViewProps) {
     void loadMembers();
   };
 
+  const runAction = async (member: StaffMember, action: 'deactivate' | 'reactivate' | 'delete'): Promise<void> => {
+    const question = action === 'delete'
+      ? `¿Eliminar a ${member.display_name}? Solo se puede si no tiene horas, pagos ni ventas registradas. Esta acción no se deshace.`
+      : action === 'deactivate' ? `¿Desactivar a ${member.display_name}? No podrá entrar, pero su historial se conserva.` : `¿Reactivar a ${member.display_name}?`;
+    if (!window.confirm(question)) return;
+    setSavingId(member.user_id); setActionError(null); setNotice(null);
+    const failure = await manageStaff(action, member.user_id);
+    setSavingId(null);
+    if (failure) { setActionError(failure); return; }
+    setNotice(action === 'delete' ? `${member.display_name} fue eliminado.` : action === 'deactivate' ? `${member.display_name} fue desactivado.` : `${member.display_name} fue reactivado.`);
+    void loadMembers();
+  };
+
   const roleOptions = Object.entries(roleLabels).filter(([value]: [string, string]) => value !== 'owner' || callerRole === 'owner');
 
   return (
@@ -80,7 +96,7 @@ export function TeamView({ currentUserId, callerRole }: TeamViewProps) {
                 <li className="team-row" key={member.user_id}>
                   <span className="avatar">{member.display_name.slice(0, 2).toUpperCase()}</span>
                   <div className="team-row-info">
-                    <strong>{member.display_name}{isSelf && <small> · Tú</small>}</strong>
+                    <strong>{member.display_name}{isSelf && <small> · Tú</small>}{member.is_active === false && <small> · Desactivado</small>}</strong>
                     <span className="muted">{member.email ?? 'Sin correo'}</span>
                   </div>
                   <label className="team-role-select">
@@ -89,6 +105,13 @@ export function TeamView({ currentUserId, callerRole }: TeamViewProps) {
                       {roleOptions.map(([value, label]: [string, string]) => <option key={value} value={value}>{label}</option>)}
                     </select>
                   </label>
+                  {!locked && (
+                    <div className="team-row-actions">
+                      <button className="icon-button" type="button" title="Editar" aria-label={`Editar a ${member.display_name}`} onClick={() => setEditing(member)}><Pencil size={15} /></button>
+                      <button className="icon-button" type="button" title={member.is_active === false ? 'Reactivar' : 'Desactivar'} aria-label={member.is_active === false ? 'Reactivar' : 'Desactivar'} disabled={savingId === member.user_id} onClick={() => void runAction(member, member.is_active === false ? 'reactivate' : 'deactivate')}><Power size={15} /></button>
+                      <button className="icon-button" type="button" title="Eliminar" aria-label={`Eliminar a ${member.display_name}`} disabled={savingId === member.user_id} onClick={() => void runAction(member, 'delete')}><Trash2 size={15} /></button>
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -96,6 +119,7 @@ export function TeamView({ currentUserId, callerRole }: TeamViewProps) {
         )}
       </section>
 
+      {editing && <EditStaffDialog userId={editing.user_id} name={editing.display_name} email={editing.email ?? ''} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setNotice('Usuario actualizado.'); void loadMembers(); }} />}
       {createOpen && (
         <CreateStaffDialog
           callerRole={callerRole}
