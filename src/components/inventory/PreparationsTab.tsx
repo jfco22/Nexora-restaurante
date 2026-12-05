@@ -7,12 +7,12 @@ import { PreparationImportDialog } from '@/components/inventory/PreparationImpor
 import { PreparationFormDialog } from '@/components/inventory/PreparationFormDialog';
 
 /** restricted: rol cocina; solo ve lo que puede cocinar, sin importar ni ver recetas de platos. */
-type PreparationsTabProps = { items: InventoryItem[]; onChanged: () => Promise<void>; restricted?: boolean };
+type PreparationsTabProps = { items: InventoryItem[]; onChanged: () => Promise<void>; restricted?: boolean; canSellOnMenu?: boolean };
 
 const portionsText = (portions: PortionInfo[]): string =>
   portions.length === 0 ? 'Ningún plato usa todavía este insumo en su receta.' : portions.map((info: PortionInfo) => `${info.portions} × ${info.name}`).join(' · ');
 
-export function PreparationsTab({ items, onChanged, restricted = false }: PreparationsTabProps) {
+export function PreparationsTab({ items, onChanged, restricted = false, canSellOnMenu = false }: PreparationsTabProps) {
   const [preparations, setPreparations] = useState<Preparation[]>([]);
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [recipeLines, setRecipeLines] = useState<RecipeLine[]>([]);
@@ -114,7 +114,7 @@ export function PreparationsTab({ items, onChanged, restricted = false }: Prepar
           onCooked={async (message: string) => { setCooking(null); setNotice(message); await afterChange(); }}
         />
       )}
-      {formOpen && <PreparationFormDialog items={items} preparations={preparations} editing={editingPrep} onClose={() => setFormOpen(false)} onSaved={afterChange} />}
+      {formOpen && <PreparationFormDialog items={items} preparations={preparations} editing={editingPrep} canSellOnMenu={canSellOnMenu} onClose={() => setFormOpen(false)} onSaved={afterChange} />}
       {importOpen && <PreparationImportDialog onClose={() => setImportOpen(false)} onImported={afterChange} />}
     </section>
   );

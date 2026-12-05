@@ -84,3 +84,6 @@
 .inventory-form-row { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .inventory-check { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: .82rem; font-weight: 600; cursor: pointer; }
 .inventory-check input { width: auto; }
+
+.inline-check { display: flex; align-items: center; gap: 8px; flex-direction: row; font-weight: 600; }
+.inline-check input { width: auto; }

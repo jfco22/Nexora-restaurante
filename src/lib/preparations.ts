@@ -79,3 +79,20 @@ export async function savePreparation(outputItemId: string, yieldQuantity: numbe
   });
   return error ? userFacingError(error) : null;
 }
+
+export type PreparationMenuInput = { category: string; price: number; quantityPerSale: number };
+
+/** Crea una preparación nueva (con su insumo) y, opcionalmente, la pone en el menú. Devuelve el error, o null si salió bien. */
+export async function createPreparation(input: { name: string; unit: string; location: string; yieldQuantity: number; lines: PreparationLine[]; menu: PreparationMenuInput | null }): Promise<string | null> {
+  const { error } = await supabase.rpc('create_nexora_preparation', {
+    name_input: input.name,
+    unit_input: input.unit,
+    location_input: input.location,
+    yield_input: input.yieldQuantity,
+    lines_input: input.lines,
+    menu_category_input: input.menu?.category ?? null,
+    menu_price_input: input.menu ? Math.round(input.menu.price) : null,
+    menu_quantity_input: input.menu?.quantityPerSale ?? null,
+  });
+  return error ? userFacingError(error) : null;
+}

@@ -83,7 +83,7 @@ export function InventoryView({ onImport, canManage, isKitchen = false, canSeeAl
         <InventoryStockTab items={items} archivedItems={archivedItems} usedToday={usedToday} onChanged={loadInventory} />
       )}
       {loaded && canManage && tab === 'recipes' && <RecipesTab key={recipesVersion} items={items} />}
-      {loaded && (canManage || isKitchen) && tab === 'cook' && <PreparationsTab items={items} onChanged={loadInventory} restricted={!canManage} />}
+      {loaded && (canManage || isKitchen) && tab === 'cook' && <PreparationsTab items={items} onChanged={loadInventory} restricted={!canManage} canSellOnMenu={canManage} />}
       {loaded && tab === 'shopping' && <ShoppingTab items={items} />}
       {canSeeAlerts && tab === 'alerts' && <FreshnessTab canSeeSales={canManage} />}
       {recipeImportOpen && (
