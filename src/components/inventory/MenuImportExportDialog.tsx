@@ -602,7 +602,7 @@ export function MenuImportExportDialog({ onClose, onImported }: MenuImportExport
                         <tr key={index} className={row._errors.length > 0 ? 'row-error' : 'row-ok'}>
                           {editingIndex === index && editDraft ? (
                             <>
-                              <td><input className="crud-input" value={editDraft.category} onChange={(e) => setEditDraft({ ...editDraft, category: e.target.value })} /></td>
+                              <td><select className="crud-input" value={editDraft.category} onChange={(e) => setEditDraft({ ...editDraft, category: e.target.value })}>{Array.from(new Set([editDraft.category, ...knownCategories.filter((c) => !c.archived).map((c) => c.name)])).filter(Boolean).map((name) => <option key={name} value={name}>{name}</option>)}</select></td>
                               <td><input className="crud-input" value={editDraft.name} onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })} /></td>
                               <td><NumberInput className="crud-input" hideEmptyError value={editDraft.price_cop === 0 ? '' : String(editDraft.price_cop)} onChange={(raw: string) => setEditDraft({ ...editDraft, price_cop: parseInt(raw, 10) || 0 })} /></td>
                               <td><select className="crud-input" value={editDraft.is_available ? 'si' : 'no'} onChange={(e) => setEditDraft({ ...editDraft, is_available: e.target.value === 'si' })}><option value="si">Sí</option><option value="no">No</option></select></td>
@@ -679,7 +679,7 @@ export function MenuImportExportDialog({ onClose, onImported }: MenuImportExport
                         <tr key={product.id}>
                           {editingProductId === product.id && editProduct ? (
                             <>
-                              <td><input className="crud-input" value={editProduct.category_name} onChange={(e) => setEditProduct({ ...editProduct, category_name: e.target.value })} /></td>
+                              <td><select className="crud-input" value={editProduct.category_name} onChange={(e) => setEditProduct({ ...editProduct, category_name: e.target.value })}>{Array.from(new Set([editProduct.category_name, ...knownCategories.filter((c) => !c.archived).map((c) => c.name)])).filter(Boolean).map((name) => <option key={name} value={name}>{name}</option>)}</select></td>
                               <td><input className="crud-input" value={editProduct.name} onChange={(e) => setEditProduct({ ...editProduct, name: e.target.value })} /></td>
                               <td><NumberInput className="crud-input" hideEmptyError value={editProduct.price_cop === 0 ? '' : String(editProduct.price_cop)} onChange={(raw: string) => setEditProduct({ ...editProduct, price_cop: parseInt(raw, 10) || 0 })} /></td>
                               <td><select className="crud-input" value={editProduct.is_available ? 'si' : 'no'} onChange={(e) => setEditProduct({ ...editProduct, is_available: e.target.value === 'si' })}><option value="si">Sí</option><option value="no">No</option></select></td>

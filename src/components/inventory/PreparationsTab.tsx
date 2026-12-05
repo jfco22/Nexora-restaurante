@@ -1,9 +1,10 @@
 import { NumberInput } from '@/components/NumberInput';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChefHat, Upload, X } from 'lucide-react';
+import { ChefHat, Pencil, Plus, Upload } from 'lucide-react';
 import { fetchCatalogForRecipes, formatQuantity, type CatalogProduct, type InventoryItem, type RecipeLine } from '@/lib/inventory';
 import { cookPreparation, fetchPreparations, parseBatches, portionsFromQuantity, type PortionInfo, type Preparation } from '@/lib/preparations';
 import { PreparationImportDialog } from '@/components/inventory/PreparationImportDialog';
+import { PreparationFormDialog } from '@/components/inventory/PreparationFormDialog';
 
 /** restricted: rol cocina; solo ve lo que puede cocinar, sin importar ni ver recetas de platos. */
 type PreparationsTabProps = { items: InventoryItem[]; onChanged: () => Promise<void>; restricted?: boolean };
@@ -19,6 +20,8 @@ export function PreparationsTab({ items, onChanged, restricted = false }: Prepar
   const [loaded, setLoaded] = useState(false);
   const [cooking, setCooking] = useState<Preparation | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingPrep, setEditingPrep] = useState<Preparation | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async (): Promise<void> => {
@@ -54,6 +57,7 @@ export function PreparationsTab({ items, onChanged, restricted = false }: Prepar
       )}
       {!restricted && (
         <div className="inventory-toolbar">
+          <button className="primary-button" type="button" onClick={() => { setEditingPrep(null); setFormOpen(true); }}><Plus size={16} /> Nueva preparación</button>
           <button className="outline-button" type="button" onClick={() => setImportOpen(true)}><Upload size={16} /> Importar preparaciones</button>
         </div>
       )}
@@ -62,7 +66,7 @@ export function PreparationsTab({ items, onChanged, restricted = false }: Prepar
       {notice && <p className="auth-feedback success" role="status">{notice}</p>}
 
       {loaded && sorted.length === 0 && (
-        <p className="inventory-empty">Todavía no hay preparaciones. Importa un archivo con la receta de la tanda (Preparación, Rinde, Insumo, Cantidad).</p>
+        <p className="inventory-empty">Todavía no hay preparaciones. Crea una con «Nueva preparación» o importa un archivo.</p>
       )}
 
       {loaded && sorted.length > 0 && (
@@ -90,6 +94,7 @@ export function PreparationsTab({ items, onChanged, restricted = false }: Prepar
                       </small>
                     ))}
                   </div>
+                  {!restricted && <button className="icon-button" type="button" aria-label={`Editar ${output.name}`} onClick={() => { setEditingPrep(prep); setFormOpen(true); }}><Pencil size={15} /></button>}
                   <button className="primary-button" type="button" onClick={() => { setNotice(null); setCooking(prep); }}><ChefHat size={16} /> Cocinar</button>
                 </div>
               </li>
@@ -109,6 +114,7 @@ export function PreparationsTab({ items, onChanged, restricted = false }: Prepar
           onCooked={async (message: string) => { setCooking(null); setNotice(message); await afterChange(); }}
         />
       )}
+      {formOpen && <PreparationFormDialog items={items} preparations={preparations} editing={editingPrep} onClose={() => setFormOpen(false)} onSaved={afterChange} />}
       {importOpen && <PreparationImportDialog onClose={() => setImportOpen(false)} onImported={afterChange} />}
     </section>
   );

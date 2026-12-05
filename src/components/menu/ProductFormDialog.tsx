@@ -30,7 +30,7 @@ export function ProductFormDialog({ onClose, onSaved }: { onClose: () => void; o
     event.preventDefault();
     setError(null);
     if (!name.trim()) { setError('Escribe el nombre del producto.'); return; }
-    if (!category.trim()) { setError('Escoge o escribe la categoría.'); return; }
+    if (!category.trim()) { setError('Escoge la categoría de la lista.'); return; }
     if (price.trim() === '') { setError('Escribe el precio de venta.'); return; }
     if (itemId && !(Number(quantity) > 0)) { setError('Escribe cuánto insumo gasta cada venta.'); return; }
     setBusy(true);
@@ -52,9 +52,11 @@ export function ProductFormDialog({ onClose, onSaved }: { onClose: () => void; o
           <label>Nombre
             <input value={name} maxLength={120} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)} placeholder="Arepa" />
           </label>
-          <label>Categoría (escoge una o escribe una nueva)
-            <input list="product-form-categories" value={category} maxLength={80} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCategory(e.target.value)} placeholder="Onces" />
-            <datalist id="product-form-categories">{categories.map((c: FormOption) => <option key={c.id} value={c.name} />)}</datalist>
+          <label>Categoría
+            <select value={category} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setCategory(e.target.value)}>
+              <option value="">Escoge una categoría…</option>
+              {categories.map((c: FormOption) => <option key={c.id} value={c.name}>{c.name}</option>)}
+            </select>
           </label>
           <label>Precio de venta (COP)
             <NumberInput value={price} onChange={setPrice} aria-label="Precio de venta" />

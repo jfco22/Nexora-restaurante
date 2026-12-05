@@ -69,3 +69,13 @@ export function parseBatches(value: string): number | null {
   const parsed = Number(value.replace(',', '.'));
   return Number.isFinite(parsed) && parsed > 0 && parsed <= 100 ? Math.round(parsed * 100) / 100 : null;
 }
+
+/** Crea o actualiza una preparación y sus insumos de la tanda. Devuelve el mensaje de error, o null si salió bien. */
+export async function savePreparation(outputItemId: string, yieldQuantity: number, lines: PreparationLine[]): Promise<string | null> {
+  const { error } = await supabase.rpc('save_nexora_preparation', {
+    output_item_input: outputItemId,
+    yield_input: yieldQuantity,
+    lines_input: lines,
+  });
+  return error ? userFacingError(error) : null;
+}
