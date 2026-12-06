@@ -4,7 +4,7 @@
   y abrir y cerrar caja. No ve ventas, reportes, gastos, equipo ni inventario (eso sigue siendo de propietario y gerente).
 
   - Se agrega a la restricción de roles de nexora_profiles.
-  - Las funciones que validan el rol al asignarlo, y las que permiten acciones de caja, crédito, lealtad y cocinar la
+  - Las funciones que validan el rol al asignarlo, y las que permiten acciones de caja, rechazar pedidos y cocinar la
     preparación de cocina, lo incluyen (se modifica la lista de roles de cada función sin cambiar el resto de su lógica).
   Se puede correr varias veces.
 */
@@ -29,6 +29,7 @@ BEGIN
     SELECT p.oid AS fid
     FROM pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace AND p.prokind = 'f'
+      AND p.proname NOT IN ('nexora_credit_staff', 'nexora_loyalty_staff')
       AND (p.prosrc ~ 'p\.role IN \([^)]*''cashier''' OR p.prosrc ~ 'role_input NOT IN \(' OR p.prosrc ~ 'p\.role = ''kitchen''')
   LOOP
     v_def := pg_get_functiondef(f.fid);
@@ -46,6 +47,15 @@ BEGIN
     IF v_new <> v_def THEN
       EXECUTE v_new;
     END IF;
+  END LOOP;
+
+  -- El encargado de turno NO cobra a cuenta de cliente ni usa lealtad: se asegura que no quede en esas dos funciones.
+  FOR f IN SELECT p.oid AS fid FROM pg_proc p
+    WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('nexora_credit_staff', 'nexora_loyalty_staff')
+  LOOP
+    v_def := pg_get_functiondef(f.fid);
+    v_new := replace(v_def, ', ''operator''', '');
+    IF v_new <> v_def THEN EXECUTE v_new; END IF;
   END LOOP;
 END
 $do$;

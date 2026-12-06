@@ -421,7 +421,7 @@ function App() {
         <button className="profile" type="button" onClick={() => { setView('perfil'); setNavOpen(false); }}><span className="avatar">{(profile?.display_name?.slice(0, 2) ?? session?.user.email?.slice(0, 2) ?? 'NX').toUpperCase()}</span><div><strong>{profile?.display_name ?? session?.user.email ?? 'Usuario Nexora'}</strong><small>{roleLabels[profile?.role ?? 'owner'] ?? 'Propietario'} · Ver perfil</small></div><LogOut size={15} /></button>
       </aside>
 
-      {cashPanelOpen && <CashShiftPanel shift={cashShift} onChanged={refreshCashShift} onClose={() => setCashPanelOpen(false)} readOnly={cashViewOnly(profile?.role)} />}
+      {cashPanelOpen && <CashShiftPanel shift={cashShift} onChanged={refreshCashShift} onClose={() => setCashPanelOpen(false)} readOnly={cashViewOnly(profile?.role)} canCredit={profile?.role !== 'operator'} />}
 
       <main className="main-content">
         <header className="topbar">
@@ -432,7 +432,7 @@ function App() {
         </header>
 
         {shownView === 'inicio' && <Dashboard profile={profile} onNavigate={(nextView: View) => setView(nextView)} />}
-        {shownView === 'salon' && <SalonView canChargeToCustomer={Boolean(profile && ['owner', 'manager', 'cashier', 'waiter', 'operator'].includes(profile.role))} isManager={Boolean(profile && MANAGING_ROLES.includes(profile.role))} />}
+        {shownView === 'salon' && <SalonView canChargeToCustomer={Boolean(profile && ['owner', 'manager', 'cashier', 'waiter'].includes(profile.role))} isManager={Boolean(profile && MANAGING_ROLES.includes(profile.role))} />}
         {shownView === 'caja' && <CashierOrders isManager={isManagerRole} readOnly={cashViewOnly(profile?.role)} />}
         {shownView === 'lealtad' && <LoyaltyView />}
         {shownView === 'comidas' && profile && MANAGING_ROLES.includes(profile.role) && <StaffMealsView />}

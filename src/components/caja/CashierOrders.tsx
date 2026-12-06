@@ -29,7 +29,7 @@ const approvalErrorMessage = (raw: string): string => {
   return 'No pudimos aprobar el pago. Revisa la caja e inténtalo de nuevo.';
 };
 
-export function CashierOrders({ isManager = false, readOnly = false }: { isManager?: boolean; readOnly?: boolean }) {
+export function CashierOrders({ isManager = false, readOnly = false, canCredit = true }: { isManager?: boolean; readOnly?: boolean; canCredit?: boolean }) {
   const [orders, setOrders] = useState<PendingOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -72,7 +72,7 @@ export function CashierOrders({ isManager = false, readOnly = false }: { isManag
         <div className="cashier-empty"><CheckCircle2 size={28} /><strong>No hay pagos pendientes</strong><span>Los pedidos de clientes aparecerán aquí para aprobar el cobro.</span></div>
       ) : (
         <section className="cashier-list">
-          {orders.map((order: PendingOrder) => <PendingOrderCard key={order.id} order={order} customers={customers} isManager={isManager} readOnly={readOnly} onApproved={loadOrders} />)}
+          {orders.map((order: PendingOrder) => <PendingOrderCard key={order.id} order={order} customers={canCredit ? customers : []} isManager={isManager} readOnly={readOnly} onApproved={loadOrders} />)}
         </section>
       )}
     </div>
