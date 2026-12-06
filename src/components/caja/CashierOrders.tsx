@@ -4,6 +4,9 @@ import { supabase } from '@/lib/supabase';
 import { formatCurrency } from '@/lib/format';
 import { changeSaleDate } from '@/lib/finance';
 import { fetchCreditCustomersBasic, type CreditCustomerBasic } from '@/lib/credit';
+import '@/components/salon/account.css';
+import '@/components/comidas/staff-meals.css';
+import { EditPendingOrderDialog } from '@/components/caja/EditPendingOrderDialog';
 import './cashier-orders.css';
 
 type PaymentMethod = 'cash' | 'bre_b' | 'card';
@@ -15,7 +18,7 @@ type PendingOrder = {
   guest_name: string | null;
   guest_phone: string | null;
   created_at: string;
-  nexora_order_items: { product_name: string; quantity: number }[];
+  nexora_order_items: { id: string; product_name: string; quantity: number; unit_price_cop: number }[];
 };
 
 const methodOptions: { value: PaymentMethod; label: string; icon: React.ReactNode }[] = [
@@ -42,7 +45,7 @@ export function CashierOrders({ isManager = false, readOnly = false, canCredit =
     setLoadError(null);
     const { data, error } = await supabase
       .from('nexora_orders')
-      .select('id, order_number, total_cop, guest_name, guest_phone, created_at, nexora_order_items(product_name, quantity)')
+      .select('id, order_number, total_cop, guest_name, guest_phone, created_at, nexora_order_items(id, product_name, quantity, unit_price_cop)')
       .eq('status', 'pending_payment')
       .order('created_at');
     setLoading(false);
@@ -90,6 +93,7 @@ function PendingOrderCard({ order, customers, isManager, readOnly, onApproved }:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [reason, setReason] = useState('');
 
   const reject = async (): Promise<void> => {
@@ -158,6 +162,10 @@ function PendingOrderCard({ order, customers, isManager, readOnly, onApproved }:
         </div>
         <strong className="cashier-total">{formatCurrency(order.total_cop)}</strong>
       </header>
+      {isManager && !readOnly && (
+        <button className="outline-button" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => setEditing(true)}>Editar pedido</button>
+      )}
+      {editing && <EditPendingOrderDialog orderId={order.id} orderNumber={order.order_number} items={order.nexora_order_items} onClose={() => setEditing(false)} onSaved={onApproved} />}
       <ul className="cashier-items">
         {order.nexora_order_items.map((item: { product_name: string; quantity: number }, index: number) => (
           <li key={index}><b>{item.quantity}×</b> {item.product_name}</li>
