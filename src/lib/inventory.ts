@@ -123,6 +123,17 @@ export async function saveInventoryItem(itemId: string | null, input: InventoryI
   return error.code === '23505' ? 'Ya existe un insumo con ese nombre.' : userFacingError(error);
 }
 
+/** Crea el insumo y, a la vez, el producto de la carta que lo vende directo (descuenta `quantityPerSale` por venta). */
+export async function createInventoryItemOnMenu(input: InventoryItemInput, menu: { category: string; price: number; quantityPerSale: number }): Promise<string | null> {
+  const { error } = await supabase.rpc('create_nexora_inventory_item_on_menu', {
+    name_input: input.name.trim(), unit_input: input.unit, location_input: input.storage_location, min_stock_input: input.min_stock,
+    menu_category_input: menu.category, menu_price_input: Math.round(menu.price), menu_quantity_input: menu.quantityPerSale,
+  });
+  if (!error) return null;
+  return /PGRST202|Could not find the function/i.test(error.message) ? 'Falta aplicar una actualización de la base de datos (archivo 73, insumo en la carta).'
+    : /Ya existe|Escribe|Escoge|Solo propietario|no es válido/i.test(error.message) ? error.message : userFacingError(error);
+}
+
 export async function registerInventoryMovement(
   itemId: string,
   kind: MovementKind,

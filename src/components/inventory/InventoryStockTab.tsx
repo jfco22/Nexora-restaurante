@@ -26,9 +26,10 @@ type InventoryStockTabProps = {
   archivedItems: InventoryItem[];
   usedToday: Map<string, number>;
   onChanged: () => Promise<void>;
+  canSellOnMenu?: boolean;
 };
 
-export function InventoryStockTab({ items, archivedItems, usedToday, onChanged }: InventoryStockTabProps) {
+export function InventoryStockTab({ items, archivedItems, usedToday, onChanged, canSellOnMenu = false }: InventoryStockTabProps) {
   const [itemDialog, setItemDialog] = useState<InventoryItem | 'new' | null>(null);
   const [movementItem, setMovementItem] = useState<InventoryItem | null>(null);
   const [query, setQuery] = useState('');
@@ -113,6 +114,7 @@ export function InventoryStockTab({ items, archivedItems, usedToday, onChanged }
       {itemDialog && (
         <ItemDialog
           item={itemDialog === 'new' ? null : itemDialog}
+          canSellOnMenu={canSellOnMenu}
           knownItems={[...items, ...archivedItems].map((entry: InventoryItem) => ({ id: entry.id, name: entry.name, unit: entry.unit, archived: !entry.is_active }))}
           onSaved={async () => {
             setItemDialog(null);

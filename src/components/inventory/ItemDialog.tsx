@@ -1,11 +1,13 @@
 import { NumberInput } from '@/components/NumberInput';
 import { FormProblem } from '@/components/FormProblem';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 import { AlertTriangle, Archive, ArchiveRestore, X } from 'lucide-react';
 import '@/components/salon/account.css';
 import '@/components/inventory/inventory-import.css';
 import { findSimilarNames, normalizeKey, type KnownItem, type SimilarHit } from '@/lib/similarItems';
 import {
+  createInventoryItemOnMenu,
   saveInventoryItem,
   setInventoryItemActive,
   storageLabels,
@@ -19,6 +21,8 @@ type ItemDialogProps = {
   item: InventoryItem | null;
   /** Todos los insumos (activos y archivados) para avisar si el nombre se parece a uno existente. */
   knownItems?: KnownItem[];
+  /** Propietario y gerente: pueden marcar que el insumo nuevo se vende directo en la carta. */
+  canSellOnMenu?: boolean;
   onSaved: () => Promise<void>;
   onClose: () => void;
 };
@@ -26,23 +30,37 @@ type ItemDialogProps = {
 const units = Object.keys(unitLabels) as InventoryUnit[];
 const locations = Object.keys(storageLabels) as StorageLocation[];
 
-export function ItemDialog({ item, knownItems = [], onSaved, onClose }: ItemDialogProps) {
+export function ItemDialog({ item, knownItems = [], canSellOnMenu = false, onSaved, onClose }: ItemDialogProps) {
   const [name, setName] = useState(item?.name ?? '');
   const [unit, setUnit] = useState<InventoryUnit>(item?.unit ?? 'unidad');
   const [location, setLocation] = useState<StorageLocation>(item?.storage_location ?? 'bodega');
   const [minStock, setMinStock] = useState(String(item?.min_stock ?? 0));
+  const [onMenu, setOnMenu] = useState(false);
+  const [menuCategory, setMenuCategory] = useState('');
+  const [menuPrice, setMenuPrice] = useState('');
+  const [menuQuantity, setMenuQuantity] = useState('1');
+  const [categories, setCategories] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [similar, setSimilar] = useState<SimilarHit | null>(null);
   const confirmedKey = useRef<string | null>(null);
 
+  useEffect(() => {
+    if (!canSellOnMenu || item) return;
+    void supabase.from('nexora_categories').select('name').eq('is_active', true).order('sort_order').then(({ data }) => setCategories((data ?? []).map((row: { name: string }) => row.name)));
+  }, [canSellOnMenu, item]);
+
   const parsedMin = Number(minStock);
   const nameValid = name.trim().length >= 1 && name.trim().length <= 80;
   const minValid = minStock.trim() !== '' && Number.isFinite(parsedMin) && parsedMin >= 0 && parsedMin <= 1000000;
-  const canSubmit = nameValid && minValid && !busy;
+  const canSubmit = nameValid && minValid && menuReady && !busy;
   const problem = !nameValid ? (name.trim() === '' ? 'Escribe el nombre del insumo (ej. Queso mozzarella).' : 'El nombre es demasiado largo (máximo 80 letras).')
     : !minValid ? (minStock.trim() === '' ? 'Escribe el stock mínimo para alertar (usa 0 si no quieres alerta).' : 'El stock mínimo debe ser un número igual o mayor que 0.')
+    : onMenu && !menuCategory ? 'Escoge la categoría de la carta de la lista.'
+    : onMenu && !(menuPrice.trim() !== '' && Number(menuPrice) >= 0) ? 'Escribe el precio de venta.'
+    : onMenu && !(Number(menuQuantity) > 0) ? `Escribe cuánto lleva cada venta (en ${unit}).`
     : null;
+  const menuReady = !onMenu || (menuCategory !== '' && menuPrice.trim() !== '' && Number(menuPrice) >= 0 && Number(menuQuantity) > 0);
 
   const toggleActive = async (): Promise<void> => {
     if (!item) return;
@@ -95,12 +113,10 @@ export function ItemDialog({ item, knownItems = [], onSaved, onClose }: ItemDial
     }
     setSimilar(null);
     setBusy(true);
-    const failure = await saveInventoryItem(item?.id ?? null, {
-      name,
-      unit,
-      storage_location: location,
-      min_stock: parsedMin,
-    });
+    const itemInput = { name, unit, storage_location: location, min_stock: parsedMin };
+    const failure = !item && onMenu
+      ? await createInventoryItemOnMenu(itemInput, { category: menuCategory, price: Number(menuPrice), quantityPerSale: Number(menuQuantity) })
+      : await saveInventoryItem(item?.id ?? null, itemInput);
     if (failure) {
       setError(failure);
       setBusy(false);
@@ -145,6 +161,26 @@ export function ItemDialog({ item, knownItems = [], onSaved, onClose }: ItemDial
             Stock mínimo para alertar
             <NumberInput value={minStock} onChange={setMinStock} decimals />
           </label>
+
+          {!item && canSellOnMenu && (
+            <div className="inventory-preview">
+              <label className="inline-check"><input type="checkbox" checked={onMenu} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOnMenu(e.target.checked)} /> Se vende directo en la carta (el producto se llamará igual)</label>
+              {onMenu && (
+                <>
+                  <label>Categoría de la carta
+                    <select value={menuCategory} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setMenuCategory(e.target.value)}>
+                      <option value="">Escoge una categoría…</option>
+                      {categories.map((category: string) => <option key={category} value={category}>{category}</option>)}
+                    </select>
+                  </label>
+                  <div className="inventory-form-row">
+                    <label>Precio de venta (COP)<NumberInput value={menuPrice} onChange={setMenuPrice} /></label>
+                    <label>Cuánto lleva cada venta ({unit})<NumberInput value={menuQuantity} onChange={setMenuQuantity} decimals /></label>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {similar && (
