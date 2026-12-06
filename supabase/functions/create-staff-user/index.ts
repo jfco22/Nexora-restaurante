@@ -6,7 +6,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
-const ROLES = ["owner", "manager", "cashier", "waiter", "kitchen", "inventory", "marketing", "auditor"];
+const ROLES = ["owner", "manager", "cashier", "waiter", "kitchen", "inventory", "marketing", "auditor", "operator"];
 const MANAGING_ROLES = ["owner", "manager"];
 
 const json = (body: unknown, status: number): Response =>

@@ -1,7 +1,7 @@
 /** Control de horas: lógica pura (sin Supabase) para poder probarla. */
 
 /** Roles que solo pueden trabajar desde un equipo asignado al restaurante. Propietario, gerente, marketing y auditor pueden entrar desde cualquier lugar. */
-export const DEVICE_REQUIRED_ROLES: readonly string[] = ['cashier', 'waiter', 'kitchen', 'inventory'];
+export const DEVICE_REQUIRED_ROLES: readonly string[] = ['cashier', 'waiter', 'kitchen', 'inventory', 'operator'];
 
 export const deviceRequiredFor = (role: string | null | undefined): boolean => Boolean(role) && DEVICE_REQUIRED_ROLES.includes(role as string);
 

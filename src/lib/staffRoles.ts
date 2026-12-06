@@ -7,6 +7,7 @@ export const roleLabels: Record<string, string> = {
   inventory: 'Inventario',
   marketing: 'Marketing',
   auditor: 'Auditor',
+  operator: 'Encargado de turno (caja + salón + cocina)',
 };
 
 export const MANAGING_ROLES = ['owner', 'manager'];

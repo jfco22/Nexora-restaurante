@@ -14,6 +14,8 @@ export const SCREENS_BY_ROLE: Record<string, ScreenId[]> = {
   inventory: ['inicio', 'inventario', 'perfil'],
   marketing: ['inicio', 'marketing', 'lealtad', 'perfil'],
   auditor: ['inicio', 'perfil'],
+  /** Encargado de turno: todo el proceso de caja, mesero y cocina, hasta cerrar caja. */
+  operator: ['inicio', 'carta', 'salon', 'caja', 'cocina', 'abiertos', 'lealtad', 'perfil'],
 };
 
 /** Sin perfil cargado (o con un rol desconocido) solo se permite lo mínimo. */
