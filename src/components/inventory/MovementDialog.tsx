@@ -13,9 +13,21 @@ import { formatCurrency } from '@/lib/format';
 import { FormProblem } from '@/components/FormProblem';
 import { parseDecimalText } from '@/lib/formProblems';
 
-/** Cuántas unidades del insumo hay en 1 kilo (o 1 litro) comprado. null = el insumo se cuenta por unidades. */
-const bulkFactor = (unit: InventoryItem['unit']): number | null => (unit === 'g' || unit === 'ml' ? 1000 : unit === 'kg' || unit === 'l' ? 1 : null);
-const bulkLabel = (unit: InventoryItem['unit']): string => (unit === 'ml' || unit === 'l' ? 'litros' : 'kilos');
+/** Unidades en las que se puede comprar un insumo. `factor` = cuántas unidades del insumo hay en 1 de la unidad de compra (la libra son 500 g). */
+type BuyUnit = { id: string; plural: string; singular: string; factor: number };
+const GRAMS: BuyUnit[] = [
+  { id: 'kg', plural: 'Kilos', singular: 'kilo', factor: 1000 },
+  { id: 'lb', plural: 'Libras', singular: 'libra', factor: 500 },
+  { id: 'g', plural: 'Gramos', singular: 'gramo', factor: 1 },
+  { id: 'oz', plural: 'Onzas', singular: 'onza', factor: 28.3495 },
+];
+const buyUnitsFor = (unit: InventoryItem['unit']): BuyUnit[] => {
+  if (unit === 'g') return GRAMS;
+  if (unit === 'kg') return [{ id: 'kg', plural: 'Kilos', singular: 'kilo', factor: 1 }, { id: 'lb', plural: 'Libras', singular: 'libra', factor: 0.5 }, { id: 'g', plural: 'Gramos', singular: 'gramo', factor: 0.001 }];
+  if (unit === 'ml') return [{ id: 'l', plural: 'Litros', singular: 'litro', factor: 1000 }, { id: 'ml', plural: 'Mililitros', singular: 'mililitro', factor: 1 }];
+  if (unit === 'l') return [{ id: 'l', plural: 'Litros', singular: 'litro', factor: 1 }, { id: 'ml', plural: 'Mililitros', singular: 'mililitro', factor: 0.001 }];
+  return [];
+};
 const round4 = (value: number): number => Math.round(value * 10000) / 10000;
 
 const kindOptions: { value: MovementKind; hint: string }[] = [
@@ -35,15 +47,17 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
   const [quantity, setQuantity] = useState('');
   const [unitCost, setUnitCost] = useState(String(item.unit_cost_cop));
   const [note, setNote] = useState('');
-  const [byWeight, setByWeight] = useState(false);
+  const buyUnits = buyUnitsFor(item.unit);
+  const [buyUnitId, setBuyUnitId] = useState(buyUnits[0]?.id ?? '');
   const [kilos, setKilos] = useState('');
   const [total, setTotal] = useState('');
   const [perKilo, setPerKilo] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const factor = bulkFactor(item.unit);
-  const weightMode = byWeight && factor !== null && kind === 'purchase';
+  const buyUnit = buyUnits.find((u: BuyUnit) => u.id === buyUnitId) ?? buyUnits[0];
+  const factor = buyUnit ? buyUnit.factor : null;
+  const weightMode = buyUnit !== undefined && kind === 'purchase';
   const kilosNumber = parseDecimalText(kilos);
   const totalNumber = parseDecimalText(total);
   // Calculado desde kilos y valor: cantidad en la unidad del insumo y costo por esa unidad (ej. por gramo)
@@ -76,7 +90,7 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
   const parsedCost = weightMode ? weightCost : round4(Number(unitCost.trim().replace(',', '.')));
   const costValid = kind !== 'purchase' || ((weightMode || unitCost.trim() !== '') && Number.isFinite(parsedCost) && parsedCost >= 0);
   const problem = weightMode
-    ? (kilos.trim() === '' ? `Escribe cuántos ${bulkLabel(item.unit)} compraste.` : !(kilosNumber > 0) ? `Los ${bulkLabel(item.unit)} deben ser un número mayor que 0 (ej. 2,5).` : total.trim() === '' ? 'Escribe el valor total pagado o el valor por kilo.' : !Number.isFinite(totalNumber) || totalNumber < 0 ? 'El valor debe ser un número igual o mayor que 0.' : null)
+    ? (kilos.trim() === '' ? `Escribe cuántas ${buyUnit?.plural.toLowerCase() ?? 'unidades'} compraste.` : !(kilosNumber > 0) ? `La cantidad debe ser un número mayor que 0 (ej. 2,5).` : total.trim() === '' ? `Escribe el valor total pagado o el valor por ${buyUnit?.singular ?? 'unidad'}.` : !Number.isFinite(totalNumber) || totalNumber < 0 ? 'El valor debe ser un número igual o mayor que 0.' : null)
     : quantity.trim() === '' ? null
     : !Number.isFinite(parsedQuantity) || parsedQuantity === 0 ? 'La cantidad no es válida.'
     : kind !== 'adjustment' && parsedQuantity < 0 ? 'La cantidad debe ser mayor que cero (para restar usa Conteo/Ajuste).'
@@ -138,18 +152,17 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
           </div>
           <p className="payment-hint">{hint}</p>
 
-          {kind === 'purchase' && factor !== null && (
-            <label className="inventory-check">
-              <input type="checkbox" checked={byWeight} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setByWeight(event.target.checked)} />
-              Calcular desde {bulkLabel(item.unit)} y valor pagado
-            </label>
-          )}
-
           {weightMode ? (
             <>
               <div className="inventory-form-row">
                 <label>
-                  {bulkLabel(item.unit) === 'litros' ? 'Litros comprados' : 'Kilos comprados'}
+                  Unidad de compra
+                  <select value={buyUnit?.id} onChange={(event: React.ChangeEvent<HTMLSelectElement>) => { setBuyUnitId(event.target.value); setKilos(''); setTotal(''); setPerKilo(''); }}>
+                    {buyUnits.map((u: BuyUnit) => <option key={u.id} value={u.id}>{u.plural}</option>)}
+                  </select>
+                </label>
+                <label>
+                  {buyUnit?.plural} compradas
                   <NumberInput value={kilos} onChange={changeKilos} decimals />
                 </label>
                 <label>
@@ -157,13 +170,13 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
                   <NumberInput value={total} onChange={changeTotal} />
                 </label>
                 <label>
-                  Valor por {bulkLabel(item.unit) === 'litros' ? 'litro' : 'kilo'}
+                  Valor por {buyUnit?.singular}
                   <NumberInput value={perKilo} onChange={changePerKilo} decimals />
                 </label>
               </div>
               {Number.isFinite(weightQuantity) && Number.isFinite(weightCost) && (
                 <p className="payment-hint">
-                  Se registran <strong>{formatQuantity(weightQuantity, item.unit)}</strong> a <strong>${weightCost.toLocaleString('es-CO', { maximumFractionDigits: 4 })} por {item.unit}</strong>.
+                  {kilosNumber.toLocaleString('es-CO', { maximumFractionDigits: 3 })} {buyUnit?.plural.toLowerCase()} = se guardan <strong>{formatQuantity(weightQuantity, item.unit)}</strong> en el inventario, a <strong>${weightCost.toLocaleString('es-CO', { maximumFractionDigits: 4 })} por {item.unit}</strong>.
                 </p>
               )}
             </>
