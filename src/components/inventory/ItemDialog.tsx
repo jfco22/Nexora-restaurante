@@ -53,6 +53,7 @@ export function ItemDialog({ item, knownItems = [], canSellOnMenu = false, onSav
   const parsedMin = Number(minStock);
   const nameValid = name.trim().length >= 1 && name.trim().length <= 80;
   const minValid = minStock.trim() !== '' && Number.isFinite(parsedMin) && parsedMin >= 0 && parsedMin <= 1000000;
+  const menuReady = !onMenu || (menuCategory !== '' && menuPrice.trim() !== '' && Number(menuPrice) >= 0 && Number(menuQuantity) > 0);
   const canSubmit = nameValid && minValid && menuReady && !busy;
   const problem = !nameValid ? (name.trim() === '' ? 'Escribe el nombre del insumo (ej. Queso mozzarella).' : 'El nombre es demasiado largo (máximo 80 letras).')
     : !minValid ? (minStock.trim() === '' ? 'Escribe el stock mínimo para alertar (usa 0 si no quieres alerta).' : 'El stock mínimo debe ser un número igual o mayor que 0.')
@@ -60,7 +61,6 @@ export function ItemDialog({ item, knownItems = [], canSellOnMenu = false, onSav
     : onMenu && !(menuPrice.trim() !== '' && Number(menuPrice) >= 0) ? 'Escribe el precio de venta.'
     : onMenu && !(Number(menuQuantity) > 0) ? `Escribe cuánto lleva cada venta (en ${unit}).`
     : null;
-  const menuReady = !onMenu || (menuCategory !== '' && menuPrice.trim() !== '' && Number(menuPrice) >= 0 && Number(menuQuantity) > 0);
 
   const toggleActive = async (): Promise<void> => {
     if (!item) return;
