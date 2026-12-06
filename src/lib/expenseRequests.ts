@@ -1,0 +1,38 @@
+import { supabase } from '@/lib/supabase';
+import { userFacingError } from '@/lib/tableAccount';
+import type { ExpenseCategory, ExpenseMethod } from '@/lib/finance';
+
+export type ExpenseRequest = {
+  id: string; spent_on: string; category: ExpenseCategory; description: string; supplier: string | null; amount_cop: number;
+  method: ExpenseMethod; status: 'pending' | 'approved' | 'rejected'; requested_at: string; requested_by_name: string;
+  decided_at: string | null; decided_by_name: string | null; reject_reason: string | null;
+};
+
+const friendly = (error: { code?: string; message?: string }): string =>
+  /PGRST202|Could not find the function/i.test(error.message ?? '')
+    ? 'Falta aplicar una actualización de la base de datos (archivo 70, solicitudes de gasto).'
+    : userFacingError(error);
+
+export async function fetchExpenseRequests(): Promise<{ requests: ExpenseRequest[]; error: string | null }> {
+  const { data, error } = await supabase.rpc('list_nexora_expense_requests');
+  if (error) return { requests: [], error: friendly(error) };
+  return { requests: (data ?? []) as ExpenseRequest[], error: null };
+}
+
+export async function requestExpense(input: { spentOn: string; category: ExpenseCategory; description: string; amount: number; method: ExpenseMethod; supplier: string }): Promise<string | null> {
+  const { error } = await supabase.rpc('request_nexora_expense', {
+    spent_on_input: input.spentOn, category_input: input.category, description_input: input.description,
+    amount_input: input.amount, method_input: input.method, supplier_input: input.supplier || null,
+  });
+  return error ? friendly(error) : null;
+}
+
+export async function approveExpenseRequest(id: string): Promise<string | null> {
+  const { error } = await supabase.rpc('approve_nexora_expense_request', { request_id_input: id });
+  return error ? friendly(error) : null;
+}
+
+export async function rejectExpenseRequest(id: string, reason: string): Promise<string | null> {
+  const { error } = await supabase.rpc('reject_nexora_expense_request', { request_id_input: id, reason_input: reason || null });
+  return error ? friendly(error) : null;
+}

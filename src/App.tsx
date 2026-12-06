@@ -35,6 +35,7 @@ import { OPENED_FROM_RECOVERY_LINK, RECOVERY_LINK_PROBLEM, supabase } from '@/li
 import { formatCurrency } from '@/lib/format';
 import { SalonView } from '@/components/salon/SalonView';
 import { CashShiftPanel } from '@/components/caja/CashShiftPanel';
+import { ExpenseRequestsView } from '@/components/gastos/ExpenseRequestsView';
 import { StaffMealsView } from '@/components/comidas/StaffMealsView';
 import { LoyaltyView } from '@/components/loyalty/LoyaltyView';
 import { LoyaltyCardPage } from '@/components/loyalty/LoyaltyCardPage';
@@ -74,7 +75,7 @@ import { addSale, newClientId, removeSale, methodLabel, type OfflineMethod, type
 import { useConnectivity, useOfflineSales } from '@/lib/offline/useOffline';
 import { cartItems, cartKey, cartQuantityOfProduct, choiceNames, parseCartKey, useProductOptions, type ProductOptionMap } from '@/lib/productOptions';
 
-type View = 'comidas' | 'lealtad' | 'cuentas' | 'abiertos' | 'marketing' | 'inicio' | 'salon' | 'carta' | 'caja' | 'cocina' | 'inventario' | 'perfil' | 'equipo' | 'horas' | 'ventas' | 'gastos' | 'reportes';
+type View = 'comidas' | 'lealtad' | 'cuentas' | 'abiertos' | 'marketing' | 'inicio' | 'salon' | 'carta' | 'caja' | 'cocina' | 'inventario' | 'perfil' | 'equipo' | 'horas' | 'ventas' | 'gastos' | 'solicitudes' | 'reportes';
 
 type Product = {
   id: string;
@@ -414,6 +415,7 @@ function App() {
           {can('comidas') && <NavButton icon={<Utensils size={17} />} label="Comida del equipo" active={view === 'comidas'} onClick={() => setView('comidas')} />}
           {can('horas') && <NavButton icon={<Clock3 size={17} />} label="Horas" active={view === 'horas'} onClick={() => setView('horas')} />}
           {can('gastos') && <NavButton icon={<WalletCards size={17} />} label="Compras y gastos" active={view === 'gastos'} onClick={() => setView('gastos')} />}
+          {can('solicitudes') && <NavButton icon={<WalletCards size={17} />} label="Solicitudes de gasto" active={view === 'solicitudes'} onClick={() => setView('solicitudes')} />}
           {can('reportes') && <NavButton icon={<BarChart3 size={17} />} label="Reportes" active={view === 'reportes'} onClick={() => setView('reportes')} />}
           <NavButton icon={<Users size={17} />} label="Mi perfil" active={view === 'perfil'} onClick={() => setView('perfil')} />
         </nav>
@@ -427,7 +429,7 @@ function App() {
         <header className="topbar">
           <button className="nav-toggle" type="button" aria-label="Abrir menú" onClick={() => setNavOpen(true)}><MenuIcon size={22} /></button>
           <div className="mobile-brand"><span className="brand-mark">N</span>Nexora</div>
-          <div className="breadcrumb"><span>{locationName}</span><span>/</span><strong>{view === 'inicio' ? 'Inicio' : view === 'salon' ? 'Salón' : view === 'caja' ? 'Caja' : view === 'cocina' ? 'Cocina' : view === 'inventario' ? 'Inventario' : view === 'perfil' ? 'Mi perfil' : view === 'equipo' ? 'Equipo' : view === 'horas' ? 'Horas' : view === 'ventas' ? 'Ventas' : view === 'gastos' ? 'Compras y gastos' : view === 'reportes' ? 'Reportes' : view === 'marketing' ? 'Marketing' : view === 'abiertos' ? 'Pedidos abiertos' : view === 'cuentas' ? 'Cuentas por cobrar' : view === 'lealtad' ? 'Tarjeta de lealtad' : view === 'comidas' ? 'Comida del equipo' : 'Carta y pedidos'}</strong></div>
+          <div className="breadcrumb"><span>{locationName}</span><span>/</span><strong>{view === 'inicio' ? 'Inicio' : view === 'salon' ? 'Salón' : view === 'caja' ? 'Caja' : view === 'cocina' ? 'Cocina' : view === 'inventario' ? 'Inventario' : view === 'perfil' ? 'Mi perfil' : view === 'equipo' ? 'Equipo' : view === 'horas' ? 'Horas' : view === 'ventas' ? 'Ventas' : view === 'gastos' ? 'Compras y gastos' : view === 'solicitudes' ? 'Solicitudes de gasto' : view === 'reportes' ? 'Reportes' : view === 'marketing' ? 'Marketing' : view === 'abiertos' ? 'Pedidos abiertos' : view === 'cuentas' ? 'Cuentas por cobrar' : view === 'lealtad' ? 'Tarjeta de lealtad' : view === 'comidas' ? 'Comida del equipo' : 'Carta y pedidos'}</strong></div>
           <div className="topbar-actions"><button className="icon-button" type="button" aria-label="Notificaciones"><Bell size={18} /></button><span className="language">ES</span><span className="avatar">{(profile?.display_name?.slice(0, 2) ?? 'MA').toUpperCase()}</span></div>
         </header>
 
@@ -446,6 +448,7 @@ function App() {
         {shownView === 'equipo' && session && profile && MANAGING_ROLES.includes(profile.role) && <TeamView currentUserId={session.user.id} callerRole={profile.role} />}
         {shownView === 'horas' && profile && MANAGING_ROLES.includes(profile.role) && <HoursView tracking={tracking} />}
         {shownView === 'ventas' && profile && MANAGING_ROLES.includes(profile.role) && <SalesView />}
+        {shownView === 'solicitudes' && profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'operator') && <ExpenseRequestsView canApprove={MANAGING_ROLES.includes(profile.role)} />}
         {shownView === 'gastos' && profile && MANAGING_ROLES.includes(profile.role) && <PurchasesExpensesView />}
         {shownView === 'reportes' && profile && MANAGING_ROLES.includes(profile.role) && <ReportsView onOpenSales={() => setView('ventas')} />}
         {shownView === 'cuentas' && profile && MANAGING_ROLES.includes(profile.role) && <CreditView />}

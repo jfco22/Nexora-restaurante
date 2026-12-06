@@ -1,9 +1,9 @@
 /** Qué pantallas puede abrir cada rol. Es la fuente única: el menú, las pantallas y el inicio la usan. */
 export type ScreenId =
   | 'inicio' | 'carta' | 'salon' | 'caja' | 'cocina' | 'inventario' | 'ventas' | 'gastos' | 'reportes'
-  | 'marketing' | 'equipo' | 'horas' | 'abiertos' | 'cuentas' | 'lealtad' | 'comidas' | 'perfil';
+  | 'marketing' | 'equipo' | 'horas' | 'abiertos' | 'cuentas' | 'lealtad' | 'comidas' | 'solicitudes' | 'perfil';
 
-const ALL: ScreenId[] = ['inicio', 'carta', 'salon', 'caja', 'cocina', 'inventario', 'ventas', 'gastos', 'reportes', 'marketing', 'equipo', 'horas', 'abiertos', 'cuentas', 'lealtad', 'comidas', 'perfil'];
+const ALL: ScreenId[] = ['inicio', 'carta', 'salon', 'caja', 'cocina', 'inventario', 'ventas', 'gastos', 'reportes', 'marketing', 'equipo', 'horas', 'abiertos', 'cuentas', 'lealtad', 'comidas', 'solicitudes', 'perfil'];
 
 export const SCREENS_BY_ROLE: Record<string, ScreenId[]> = {
   owner: ALL,
@@ -15,7 +15,7 @@ export const SCREENS_BY_ROLE: Record<string, ScreenId[]> = {
   marketing: ['inicio', 'marketing', 'lealtad', 'perfil'],
   auditor: ['inicio', 'perfil'],
   /** Encargado de turno: todo el proceso de caja, mesero y cocina, hasta cerrar caja. */
-  operator: ['inicio', 'carta', 'salon', 'caja', 'cocina', 'abiertos', 'perfil'],
+  operator: ['inicio', 'carta', 'salon', 'caja', 'cocina', 'abiertos', 'solicitudes', 'perfil'],
 };
 
 /** Sin perfil cargado (o con un rol desconocido) solo se permite lo mínimo. */
