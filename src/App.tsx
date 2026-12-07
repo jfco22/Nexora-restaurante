@@ -138,6 +138,7 @@ function App() {
   const [combosOpen, setCombosOpen] = useState(false);
   const [productFormOpen, setProductFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [comboToEdit, setComboToEdit] = useState<string | null>(null);
   const [menuPdfOpen, setMenuPdfOpen] = useState(false);
   const [locationName, setLocationName] = useState('El Taita');
   const [editingLocation, setEditingLocation] = useState(false);
@@ -446,7 +447,7 @@ function App() {
         {menuPdfOpen && <MenuPdfView products={products} onClose={() => setMenuPdfOpen(false)} />}
         {editingProduct && profile && MANAGING_ROLES.includes(profile.role) && <ProductEditDialog product={editingProduct} onClose={() => setEditingProduct(null)} onSaved={() => void loadCatalog()} />}
         {productFormOpen && profile && MANAGING_ROLES.includes(profile.role) && <ProductFormDialog onClose={() => setProductFormOpen(false)} onSaved={() => void loadCatalog()} />}
-        {combosOpen && profile && MANAGING_ROLES.includes(profile.role) && <CombosDialog onClose={() => setCombosOpen(false)} onChanged={() => void loadCatalog()} />}
+        {combosOpen && profile && MANAGING_ROLES.includes(profile.role) && <CombosDialog openComboId={comboToEdit} onClose={() => { setCombosOpen(false); setComboToEdit(null); }} onChanged={() => void loadCatalog()} />}
         {menuImportOpen && profile && MANAGING_ROLES.includes(profile.role) && <MenuImportExportDialog onClose={() => setMenuImportOpen(false)} onImported={() => void loadCatalog()} />}
         {shownView === 'equipo' && session && profile && MANAGING_ROLES.includes(profile.role) && <TeamView currentUserId={session.user.id} callerRole={profile.role} />}
         {shownView === 'horas' && profile && MANAGING_ROLES.includes(profile.role) && <HoursView tracking={tracking} />}
@@ -460,7 +461,7 @@ function App() {
         {shownView === 'perfil' && <ProfileScreen profile={profile} session={session} onProfileUpdated={setProfile} onSignOut={signOutNow} />}
         <OfflineStatusBar online={online} sales={offlineSales.sales} syncing={offlineSales.syncing} onSync={() => void offlineSales.syncNow()} onDiscard={(clientId: string) => { removeSale(clientId); offlineSales.refresh(); }} />
         {dataError && <div className="data-notice" role="alert">{dataError}</div>}
-        {shownView === 'carta' && <MenuOrders products={products} options={productOptions} cart={cart} cartCount={cartCount} cartTotal={cartTotal} category={category} filteredProducts={filteredProducts} orderMessage={orderMessage} onCategoryChange={setCategory} onSearchChange={setSearch} onUpdateCart={updateCart} onSubmitOrder={() => void submitOrder(cart)} onImportMenu={profile && MANAGING_ROLES.includes(profile.role) ? () => setMenuImportOpen(true) : undefined} onMenuPdf={profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'marketing') ? () => setMenuPdfOpen(true) : undefined} onAddProduct={profile && MANAGING_ROLES.includes(profile.role) ? () => setProductFormOpen(true) : undefined} onEditProduct={profile && MANAGING_ROLES.includes(profile.role) ? setEditingProduct : undefined} onManageCombos={profile && MANAGING_ROLES.includes(profile.role) ? () => setCombosOpen(true) : undefined} offlineSale={!online ? submitOfflineSale : undefined} />}
+        {shownView === 'carta' && <MenuOrders products={products} options={productOptions} cart={cart} cartCount={cartCount} cartTotal={cartTotal} category={category} filteredProducts={filteredProducts} orderMessage={orderMessage} onCategoryChange={setCategory} onSearchChange={setSearch} onUpdateCart={updateCart} onSubmitOrder={() => void submitOrder(cart)} onImportMenu={profile && MANAGING_ROLES.includes(profile.role) ? () => setMenuImportOpen(true) : undefined} onMenuPdf={profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'marketing') ? () => setMenuPdfOpen(true) : undefined} onAddProduct={profile && MANAGING_ROLES.includes(profile.role) ? () => setProductFormOpen(true) : undefined} onEditProduct={profile && MANAGING_ROLES.includes(profile.role) ? (product: Product) => { if (product.category === 'Combos') { setComboToEdit(product.id); setCombosOpen(true); } else setEditingProduct(product); } : undefined} onManageCombos={profile && MANAGING_ROLES.includes(profile.role) ? () => { setComboToEdit(null); setCombosOpen(true); } : undefined} offlineSale={!online ? submitOfflineSale : undefined} />}
       </main>
     </div>
   );

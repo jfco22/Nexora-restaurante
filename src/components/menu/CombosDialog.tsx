@@ -14,7 +14,7 @@ const emptyDraft = (): Draft => ({ comboId: null, name: '', description: '', pri
 const toLines = (components: ComboComponent[]): ComboLineDraft[] => components.map((c: ComboComponent) => ({ product_id: c.product_id, quantity: c.quantity }));
 
 /** Crear y cambiar combos. Solo propietario y gerente. Productos y precios salen de la carta. */
-export function CombosDialog({ onClose, onChanged }: { onClose: () => void; onChanged: () => void }) {
+export function CombosDialog({ onClose, onChanged, openComboId }: { onClose: () => void; onChanged: () => void; openComboId?: string | null }) {
   const [combos, setCombos] = useState<Combo[]>([]);
   const [products, setProducts] = useState<ComboProduct[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -29,7 +29,9 @@ export function CombosDialog({ onClose, onChanged }: { onClose: () => void; onCh
     setProducts(result.products);
     setError(result.error);
     setLoaded(true);
-  }, []);
+    const wanted = openComboId ? result.combos.find((c: Combo) => c.combo_id === openComboId) : undefined;
+    if (wanted) setDraft({ comboId: wanted.combo_id, name: wanted.name, description: wanted.description, price: String(wanted.price_cop), active: wanted.is_active, lines: toLines(wanted.components) });
+  }, [openComboId]);
 
   useEffect(() => { void load(); }, [load]);
 
