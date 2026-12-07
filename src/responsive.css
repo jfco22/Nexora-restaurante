@@ -1,0 +1,90 @@
+/* Ajustes de pantalla para celular, tablet (iPad 11" y 13") y computador. Va al final: pisa lo anterior solo donde hace falta. */
+
+html { -webkit-text-size-adjust: 100%; }
+body { overflow-x: hidden; }
+.app-layout, .auth-loading, .auth-shell { min-height: 100vh; min-height: 100dvh; }
+.main-content, .page-wrap, .panel, .page-heading > div { min-width: 0; }
+img, video, canvas { max-width: 100%; }
+.panel, .metric-card, .product-info, .inventory-name, .cashier-card, .account-modal { overflow-wrap: anywhere; }
+
+/* iOS/iPadOS: con letra menor a 16 px, Safari hace zoom al tocar un campo y "revienta" el diseño. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+  button, .nav-button, .outline-button, .primary-button, select { min-height: 42px; }
+  .icon-button { min-width: 42px; min-height: 42px; }
+}
+
+/* Barras de pestañas: se desplazan dentro de sí mismas, no ensanchan la página. */
+.inventory-tabs, .category-tabs, .filter-tabs { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.inventory-tabs::-webkit-scrollbar, .category-tabs::-webkit-scrollbar, .filter-tabs::-webkit-scrollbar { display: none; }
+.inventory-tabs button, .category-tabs button, .filter-tabs button { flex: 0 0 auto; white-space: nowrap; }
+
+/* Formularios y ventanas emergentes */
+.account-modal-layer { padding: 12px; }
+.account-modal { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.inventory-form-row label { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: .76rem; font-weight: 600; color: #4e5b52; }
+.inventory-form-row input, .inventory-form-row select, .inventory-form input, .inventory-form select { width: 100%; min-width: 0; max-width: 100%; }
+.inventory-form input[type="checkbox"], .inline-check input, .inventory-check input { width: auto; }
+/* Cada insumo de una receta: insumo arriba, cantidad y borrar abajo en pantallas angostas */
+.inventory-form-row:has(> .icon-button) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; }
+@media (max-width: 560px) {
+  .inventory-form-row:has(> .icon-button) { grid-template-columns: minmax(0, 1fr) auto; }
+  .inventory-form-row:has(> .icon-button) > label:first-child { grid-column: 1 / -1; }
+  .inventory-form-row { grid-template-columns: 1fr; }
+  .inventory-form-row:has(> .icon-button) { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+/* Cuadrículas fijas: bajan a menos columnas cuando no caben */
+.cashier-methods, .payment-methods { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.cash-summary, .hours-two, .shopping-summary, .combo-summary { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.hours-device-form input { min-width: 0; width: 100%; }
+.hours-device > div, .hours-session .when, .hours-session .meta, .hours-devices .info, .hours-week-head strong, .hours-payments .info { min-width: 0; }
+.account-confirm input, .mkt-reject input, .credit-payment-grid > * { min-width: 0; }
+.cashier-grid, .cashier-list { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.picker-grid { grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
+.fin-split { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.loyalty-stamps { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+/* Tablas: se desplazan dentro de su tarjeta */
+table { max-width: 100%; }
+.panel:has(> table), .fin-table-wrap, .credit-table-wrap, .fresh-table-wrap, .team-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* iPad vertical (≈ 721–900 px): el menú lateral pasa a ser cajón para dar espacio al contenido */
+@media (min-width: 721px) and (max-width: 900px) {
+  .app-layout { display: block; }
+  .sidebar { position: fixed; z-index: 60; top: 0; bottom: 0; left: 0; width: 300px; flex-basis: auto; overflow-y: auto; transform: translateX(-102%); transition: transform .22s ease; box-shadow: none; }
+  .sidebar.open { transform: none; box-shadow: 0 0 50px rgba(0,0,0,.28); }
+  .nav-backdrop { display: block; position: fixed; z-index: 55; inset: 0; background: rgba(20,28,23,.45); }
+  .nav-toggle { display: grid; place-items: center; width: 44px; height: 44px; margin-right: 6px; margin-left: -8px; border: 0; border-radius: 10px; color: #27312d; background: transparent; }
+  .nav-close { display: grid; place-items: center; align-self: flex-end; width: 40px; height: 40px; margin: -14px -6px 6px 0; border: 0; border-radius: 10px; color: #68756d; background: #f0f3ef; }
+  .mobile-brand { display: flex; margin-right: 17px; font-size: 1rem; }
+  .topbar { padding: 0 22px; }
+  .page-wrap { padding: 28px 22px 48px; }
+}
+
+/* Celulares */
+@media (max-width: 720px) {
+  .page-heading-actions { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .page-heading-actions > * { width: 100%; }
+  .account-modal-layer { align-items: flex-end; padding: 0; }
+  .account-modal { width: 100%; max-height: 94vh; max-height: 94dvh; border-bottom-left-radius: 0; border-bottom-right-radius: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .inventory-form, .inventory-form-footer { padding-left: 16px; padding-right: 16px; }
+  .payment-methods { margin-left: 16px; margin-right: 16px; }
+}
+
+/* Muy angosto (iPhone SE / 360 px) */
+@media (max-width: 380px) {
+  .page-wrap { padding-left: 12px; padding-right: 12px; }
+  .metric-card > strong { font-size: 1.05rem; }
+}
+
+/* Pantallas grandes (iPad 13" horizontal, computador): que el contenido no se estire de más */
+@media (min-width: 1500px) {
+  .page-wrap { max-width: 1400px; margin-left: auto; margin-right: auto; }
+}
+
+/* Zonas seguras del iPhone con muesca / iPad */
+@supports (padding: max(0px)) {
+  .topbar { padding-left: max(18px, env(safe-area-inset-left)); padding-right: max(18px, env(safe-area-inset-right)); }
+}
+.inline-check, .inventory-preview .inline-check { font-size: .84rem; }
