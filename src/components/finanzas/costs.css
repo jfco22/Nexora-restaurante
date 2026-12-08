@@ -1,0 +1,26 @@
+/* Costos por producto: tabla en pantallas anchas, tarjetas en celular/tablet angosta. */
+.costs-search { flex: 1 1 220px; min-width: 180px; max-width: 360px; padding: 9px 12px; border: 1px solid #e0e5df; border-radius: 10px; font: inherit; font-size: .9rem; background: #fff; }
+.costs-panel { padding: 0; overflow: hidden; }
+.costs-table { width: 100%; border-collapse: collapse; }
+.costs-table th { padding: 12px 14px; text-align: left; font-size: .72rem; letter-spacing: .05em; text-transform: uppercase; color: #6b746f; white-space: nowrap; border-bottom: 1px solid #e8ece7; }
+.costs-table td { padding: 12px 14px; vertical-align: top; border-bottom: 1px solid #f0f2ee; font-size: .9rem; }
+.costs-table th.num, .costs-table td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.costs-table td.name { min-width: 180px; }
+.costs-table td.name strong { display: block; }
+.costs-table td.notes { min-width: 200px; color: #8a4b1c; }
+.costs-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .78rem; font-weight: 700; background: #e8f3ec; color: #1f6b3f; }
+.costs-pill.warn { background: #fff1d6; color: #8a5a00; }
+.costs-pill.bad { background: #fde4df; color: #a2301a; }
+
+@media (max-width: 860px) {
+  .costs-table, .costs-table tbody, .costs-table tr, .costs-table td { display: block; width: 100%; }
+  .costs-table thead { display: none; }
+  .costs-table tr { padding: 14px 16px; border-bottom: 1px solid #e8ece7; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .costs-table td { padding: 0; border: 0; }
+  .costs-table td.name { grid-column: 1 / -1; min-width: 0; font-size: 1rem; }
+  .costs-table td.cat { grid-column: 1 / -1; color: #6b746f; font-size: .8rem; margin-top: -4px; }
+  .costs-table td.num { text-align: left; }
+  .costs-table td.num::before { content: attr(data-label); display: block; font-size: .68rem; letter-spacing: .05em; text-transform: uppercase; color: #8a928d; }
+  .costs-table td.notes { grid-column: 1 / -1; min-width: 0; font-size: .82rem; }
+  .costs-table td.notes:empty { display: none; }
+}

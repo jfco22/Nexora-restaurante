@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import '@/components/finanzas/finance.css';
+import '@/components/finanzas/costs.css';
 import { formatCurrency } from '@/lib/format';
 import { fetchProductCosts, type ProductCost } from '@/lib/productCosts';
 
@@ -38,7 +39,7 @@ export function CostsView() {
         </div>
       </div>
       <div className="fin-controls">
-        <input aria-label="Buscar producto" placeholder="Buscar producto o categoría" value={search} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setSearch(event.target.value)} />
+        <input className="costs-search" aria-label="Buscar producto" placeholder="Buscar producto o categoría" value={search} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setSearch(event.target.value)} />
         <button type="button" className={`chip ${sort === 'categoria' ? 'active' : ''}`} onClick={() => setSort('categoria')}>Por categoría</button>
         <button type="button" className={`chip ${sort === 'costo_alto' ? 'active' : ''}`} onClick={() => setSort('costo_alto')}>Costo más alto (%)</button>
         <button type="button" className={`chip ${sort === 'margen_bajo' ? 'active' : ''}`} onClick={() => setSort('margen_bajo')}>Menos ganancia</button>
@@ -48,21 +49,25 @@ export function CostsView() {
       {!loading && !error && (
         <>
           {(withoutRecipe > 0 || incomplete > 0) && <p className="fin-note">{withoutRecipe > 0 ? `${withoutRecipe} producto(s) sin receta (costo 0). ` : ''}{incomplete > 0 ? `${incomplete} producto(s) con insumos sin costo cargado: su costo real es mayor.` : ''}</p>}
-          <section className="panel" style={{ overflowX: 'auto' }}>
-            <table className="fin-table">
-              <thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Costo</th><th>Ganancia</th><th>Costo %</th><th>Avisos</th></tr></thead>
+          <section className="panel costs-panel">
+            <table className="costs-table">
+              <thead><tr><th>Producto</th><th>Categoría</th><th className="num">Precio</th><th className="num">Costo</th><th className="num">Ganancia</th><th className="num">Costo %</th><th>Avisos</th></tr></thead>
               <tbody>
-                {shown.map((row: ProductCost) => (
-                  <tr key={row.product_id}>
-                    <td><strong>{row.name}</strong>{row.is_combo && <small> · combo</small>}</td>
-                    <td>{row.category}</td>
-                    <td>{formatCurrency(row.price_cop)}</td>
-                    <td>{formatCurrency(Math.round(row.cost_cop))}</td>
-                    <td>{formatCurrency(Math.round(row.margin_cop))}</td>
-                    <td>{row.cost_pct === null ? '—' : `${row.cost_pct.toLocaleString('es-CO')} %`}</td>
-                    <td><small>{row.lines === 0 ? 'Sin receta' : row.missing ? `Sin costo: ${row.missing}` : ''}{row.has_options ? `${row.lines === 0 || row.missing ? ' · ' : ''}No incluye opciones a escoger` : ''}</small></td>
-                  </tr>
-                ))}
+                {shown.map((row: ProductCost) => {
+                  const notes = [row.lines === 0 ? 'Sin receta: no descuenta inventario' : row.missing ? `Sin costo cargado: ${row.missing}` : '', row.has_options ? 'No incluye las opciones a escoger' : ''].filter(Boolean).join(' · ');
+                  const tone = row.cost_pct === null ? '' : row.cost_pct > 40 ? 'bad' : row.cost_pct > 30 ? 'warn' : '';
+                  return (
+                    <tr key={row.product_id}>
+                      <td className="name"><strong>{row.name}</strong>{row.is_combo && <small>Combo</small>}</td>
+                      <td className="cat">{row.category}</td>
+                      <td className="num" data-label="Precio">{formatCurrency(row.price_cop)}</td>
+                      <td className="num" data-label="Costo">{formatCurrency(Math.round(row.cost_cop))}</td>
+                      <td className="num" data-label="Ganancia">{formatCurrency(Math.round(row.margin_cop))}</td>
+                      <td className="num" data-label="Costo %">{row.cost_pct === null || row.cost_cop === 0 ? '—' : <span className={`costs-pill ${tone}`}>{row.cost_pct.toLocaleString('es-CO')} %</span>}</td>
+                      <td className="notes">{notes}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </section>
