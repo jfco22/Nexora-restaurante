@@ -130,6 +130,7 @@ function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [cashShift, setCashShift] = useState<CashShiftSummary | null>(null);
   const [cashPanelOpen, setCashPanelOpen] = useState(false);
+  const [cashChecked, setCashChecked] = useState(false);
   const [forgotPassword, setForgotPassword] = useState(RECOVERY_LINK_PROBLEM);
   const [navOpen, setNavOpen] = useState(false);
   const [recovering, setRecovering] = useState(OPENED_FROM_RECOVERY_LINK);
@@ -224,15 +225,17 @@ function App() {
     if (error) {
       // Sin internet no sabemos si la caja cambió: se conserva el último estado conocido.
       const cached = readCache<CashShiftSummary | null>('cash-shift');
-      if (cached) setCashShift(cached.value);
+      if (cached) { setCashShift(cached.value); setCashChecked(true); }
       return;
     }
     setCashShift(shift);
+    setCashChecked(true);
     writeCache('cash-shift', shift);
   }, []);
 
   useEffect(() => {
-    if (!session) return;
+    if (!session) { setCashChecked(false); return; }
+    setCashChecked(false);
     void refreshCashShift();
   }, [session, refreshCashShift]);
 
@@ -426,6 +429,7 @@ function App() {
         <button className="profile" type="button" onClick={() => { setView('perfil'); setNavOpen(false); }}><span className="avatar">{(profile?.display_name?.slice(0, 2) ?? session?.user.email?.slice(0, 2) ?? 'NX').toUpperCase()}</span><div><strong>{profile?.display_name ?? session?.user.email ?? 'Usuario Nexora'}</strong><small>{roleLabels[profile?.role ?? 'owner'] ?? 'Propietario'} · Ver perfil</small></div><LogOut size={15} /></button>
       </aside>
 
+      {profile?.role === 'operator' && cashChecked && !cashShift && !cashPanelOpen && online && <CashShiftPanel shift={null} mandatory onChanged={refreshCashShift} onClose={() => undefined} onSignOut={() => void signOutNow()} />}
       {cashPanelOpen && <CashShiftPanel shift={cashShift} onChanged={refreshCashShift} onClose={() => setCashPanelOpen(false)} readOnly={cashViewOnly(profile?.role)} canCredit={profile?.role !== 'operator'} />}
 
       <main className="main-content">

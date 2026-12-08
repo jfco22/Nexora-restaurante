@@ -15,6 +15,9 @@ type CashShiftPanelProps = {
   onChanged: () => Promise<void>;
   onClose: () => void;
   readOnly?: boolean;
+  /** Apertura obligatoria: no se puede cerrar el aviso; solo abrir la caja o cerrar sesión. */
+  mandatory?: boolean;
+  onSignOut?: () => void;
 };
 
 const isWholeAmount = (value: string, minimum: number): boolean => {
@@ -22,7 +25,7 @@ const isWholeAmount = (value: string, minimum: number): boolean => {
   return value.trim() !== '' && Number.isInteger(parsed) && parsed >= minimum;
 };
 
-export function CashShiftPanel({ shift, onChanged, onClose, readOnly = false }: CashShiftPanelProps) {
+export function CashShiftPanel({ shift, onChanged, onClose, readOnly = false, mandatory = false, onSignOut }: CashShiftPanelProps) {
   const [closedShift, setClosedShift] = useState<ClosedShift | null>(null);
 
   let content: React.ReactNode;
@@ -33,7 +36,7 @@ export function CashShiftPanel({ shift, onChanged, onClose, readOnly = false }: 
   } else if (shift) {
     content = <OpenShiftView shift={shift} onClosed={setClosedShift} onChanged={onChanged} />;
   } else {
-    content = <OpenShiftForm onChanged={onChanged} />;
+    content = <OpenShiftForm onChanged={onChanged} mandatory={mandatory} onSignOut={onSignOut} />;
   }
 
   return (
@@ -44,7 +47,7 @@ export function CashShiftPanel({ shift, onChanged, onClose, readOnly = false }: 
             <p className="eyebrow">Caja</p>
             <h2>{readOnly ? 'Estado de la caja' : closedShift ? 'Caja cerrada' : shift ? 'Turno abierto' : 'Abrir caja'}</h2>
           </div>
-          <button className="icon-button" type="button" aria-label="Cerrar" onClick={onClose}><X size={17} /></button>
+          {!mandatory && <button className="icon-button" type="button" aria-label="Cerrar" onClick={onClose}><X size={17} /></button>}
         </header>
         {content}
       </section>
@@ -52,9 +55,9 @@ export function CashShiftPanel({ shift, onChanged, onClose, readOnly = false }: 
   );
 }
 
-type OpenShiftFormProps = { onChanged: () => Promise<void> };
+type OpenShiftFormProps = { onChanged: () => Promise<void>; mandatory?: boolean; onSignOut?: () => void };
 
-function OpenShiftForm({ onChanged }: OpenShiftFormProps) {
+function OpenShiftForm({ onChanged, mandatory = false, onSignOut }: OpenShiftFormProps) {
   const [opening, setOpening] = useState('0');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +80,7 @@ function OpenShiftForm({ onChanged }: OpenShiftFormProps) {
 
   return (
     <form className="cash-body" onSubmit={(event: React.FormEvent<HTMLFormElement>) => void submit(event)}>
+      {mandatory && <p className="cash-intro"><strong>La caja está cerrada.</strong> Como encargado de turno debes abrirla para empezar a trabajar.</p>}
       <p className="cash-intro">Registra el efectivo con el que empiezas el turno. Los cobros en efectivo se sumarán a este valor.</p>
       <label>
         Fondo inicial en caja
@@ -87,6 +91,7 @@ function OpenShiftForm({ onChanged }: OpenShiftFormProps) {
       <button className="primary-button full-width" type="submit" disabled={!canSubmit}>
         <LockOpen size={16} /> {busy ? 'Abriendo...' : 'Abrir caja'}
       </button>
+      {mandatory && onSignOut && <button className="outline-button full-width" type="button" onClick={onSignOut}>Cerrar sesión</button>}
     </form>
   );
 }
