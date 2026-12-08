@@ -1,12 +1,15 @@
 /** Qué pantallas puede abrir cada rol. Es la fuente única: el menú, las pantallas y el inicio la usan. */
 export type ScreenId =
   | 'inicio' | 'carta' | 'salon' | 'caja' | 'cocina' | 'inventario' | 'ventas' | 'gastos' | 'reportes'
-  | 'marketing' | 'equipo' | 'horas' | 'abiertos' | 'cuentas' | 'lealtad' | 'comidas' | 'solicitudes' | 'perfil';
+  | 'marketing' | 'equipo' | 'horas' | 'abiertos' | 'cuentas' | 'lealtad' | 'comidas' | 'solicitudes' | 'costos' | 'perfil';
 
 const ALL: ScreenId[] = ['inicio', 'carta', 'salon', 'caja', 'cocina', 'inventario', 'ventas', 'gastos', 'reportes', 'marketing', 'equipo', 'horas', 'abiertos', 'cuentas', 'lealtad', 'comidas', 'solicitudes', 'perfil'];
 
+/** Costos por producto: solo el propietario. */
+const OWNER_ONLY: ScreenId[] = ['costos'];
+
 export const SCREENS_BY_ROLE: Record<string, ScreenId[]> = {
-  owner: ALL,
+  owner: [...ALL, ...OWNER_ONLY],
   manager: ALL,
   cashier: ['inicio', 'carta', 'salon', 'caja', 'abiertos', 'lealtad', 'perfil'],
   waiter: ['inicio', 'carta', 'salon', 'caja', 'cocina', 'lealtad', 'perfil'],
