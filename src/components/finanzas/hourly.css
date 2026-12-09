@@ -1,0 +1,39 @@
+.hourly-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+.hourly-filters select, .hourly-filters .hourly-search { padding: 9px 12px; border: 1px solid #e0e5df; border-radius: 10px; font: inherit; font-size: .88rem; background: #fff; max-width: 100%; }
+.hourly-filters .hourly-search { flex: 1 1 180px; min-width: 150px; max-width: 280px; }
+.hourly-seg { display: inline-flex; border: 1px solid #e0e5df; border-radius: 10px; overflow: hidden; background: #fff; }
+.hourly-seg button { padding: 9px 14px; border: 0; background: transparent; font: inherit; font-size: .86rem; font-weight: 600; color: #27312d; cursor: pointer; }
+.hourly-seg button.on { background: #d9593b; color: #fff; }
+.hourly-seg button:disabled { opacity: .4; cursor: not-allowed; }
+.hourly-panel { padding: 18px; margin-bottom: 16px; }
+.hourly-panel h2 { margin: 0 0 6px; font-size: 1.05rem; }
+.hourly-link { border: 0; background: none; color: #d9593b; font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
+
+.hourly-bars { display: flex; align-items: flex-end; gap: 4px; height: 240px; padding-top: 4px; }
+.hourly-bar { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; border: 0; background: transparent; padding: 0; cursor: pointer; position: relative; font: inherit; }
+.hourly-bar-fill { display: block; width: 100%; max-width: 38px; background: #e9a48f; border-radius: 6px 6px 0 0; transition: background .15s; min-height: 0; }
+.hourly-bar.peak .hourly-bar-fill { background: #d9593b; }
+.hourly-bar.sel .hourly-bar-fill { background: #8f2f18; }
+.hourly-bar:hover .hourly-bar-fill { background: #d9593b; }
+.hourly-bar-value { font-size: .64rem; color: #5b6560; margin-bottom: 2px; white-space: nowrap; height: 14px; }
+.hourly-bar-label { font-size: .72rem; color: #6b746f; margin-top: 4px; height: 16px; }
+
+.hourly-heat-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+.hourly-heat { display: grid; gap: 3px; min-width: 560px; }
+.hourly-heat-head, .hourly-heat-day { font-size: .72rem; color: #6b746f; text-align: center; align-self: center; }
+.hourly-heat-day { text-align: left; font-weight: 700; }
+.hourly-heat-cell { display: flex; align-items: center; justify-content: center; min-height: 34px; border-radius: 6px; background: #f1f3ef; font-size: .66rem; font-weight: 700; }
+
+.hourly-top { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 12px; }
+.hourly-top-line { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; flex-wrap: wrap; }
+.hourly-top-line span { color: #5b6560; white-space: nowrap; }
+.hourly-top-track { height: 8px; border-radius: 99px; background: #eef0ec; margin-top: 5px; overflow: hidden; }
+.hourly-top-track div { height: 100%; border-radius: 99px; background: #d9593b; }
+
+@media (max-width: 640px) {
+  .hourly-bars { height: 200px; gap: 2px; }
+  .hourly-bar-value { display: none; }
+  .hourly-panel { padding: 14px; }
+  .hourly-filters select, .hourly-filters .hourly-search, .hourly-seg { flex: 1 1 100%; max-width: none; }
+  .hourly-seg button { flex: 1; }
+}

@@ -102,3 +102,10 @@ export const clockTime = (iso: string): string => new Date(iso).toLocaleTimeStri
 export const longDay = (ymd: string): string => new Date(`${ymd}T12:00:00-05:00`).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Bogota' });
 export const monthLabel = (ym: string): string => new Date(`${ym}-15T12:00:00-05:00`).toLocaleDateString('es-CO', { month: 'long', year: 'numeric', timeZone: 'America/Bogota' });
 export { shiftDate };
+
+export type HourSale = { d: string; h: number; orders: number; amount: number };
+export type HourProduct = { d: string; h: number; name: string; category: string; units: number; revenue: number };
+export type SalesByHour = { hours: HourSale[]; products: HourProduct[] };
+
+export const fetchSalesByHour = (from: string, to: string): Promise<Result<SalesByHour>> =>
+  call<SalesByHour>('nexora_sales_by_hour', { range_from: from, range_to: to }, { hours: [], products: [] });

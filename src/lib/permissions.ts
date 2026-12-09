@@ -1,9 +1,9 @@
 /** Qué pantallas puede abrir cada rol. Es la fuente única: el menú, las pantallas y el inicio la usan. */
 export type ScreenId =
   | 'inicio' | 'carta' | 'salon' | 'caja' | 'cocina' | 'inventario' | 'ventas' | 'gastos' | 'reportes'
-  | 'marketing' | 'equipo' | 'horas' | 'abiertos' | 'cuentas' | 'lealtad' | 'comidas' | 'solicitudes' | 'costos' | 'perfil';
+  | 'marketing' | 'equipo' | 'horas' | 'abiertos' | 'cuentas' | 'lealtad' | 'comidas' | 'solicitudes' | 'costos' | 'horario' | 'perfil';
 
-const ALL: ScreenId[] = ['inicio', 'carta', 'salon', 'caja', 'cocina', 'inventario', 'ventas', 'gastos', 'reportes', 'marketing', 'equipo', 'horas', 'abiertos', 'cuentas', 'lealtad', 'comidas', 'solicitudes', 'perfil'];
+const ALL: ScreenId[] = ['inicio', 'carta', 'salon', 'caja', 'cocina', 'inventario', 'ventas', 'gastos', 'reportes', 'marketing', 'equipo', 'horas', 'abiertos', 'cuentas', 'lealtad', 'comidas', 'solicitudes', 'horario', 'perfil'];
 
 /** Costos por producto: solo el propietario. */
 const OWNER_ONLY: ScreenId[] = ['costos'];
