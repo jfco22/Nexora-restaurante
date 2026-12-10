@@ -23,6 +23,7 @@ import { Download,
   Search,
   ShoppingBag,
   Sparkles,
+  Table2,
   Upload,
   Utensils,
   Users,
@@ -66,6 +67,7 @@ import { PurchasesExpensesView } from '@/components/finanzas/PurchasesExpensesVi
 import { ReportsView } from '@/components/finanzas/ReportsView';
 import { CostsView } from '@/components/finanzas/CostsView';
 import { HourlyView } from '@/components/finanzas/HourlyView';
+import { AdminAccountsView } from '@/components/admin/AdminAccountsView';
 import { OpenOrdersView } from '@/components/caja/OpenOrdersView';
 import { MarketingView } from '@/components/marketing/MarketingView';
 import { ShiftPill } from '@/components/horas/ShiftPill';
@@ -78,7 +80,7 @@ import { addSale, newClientId, removeSale, methodLabel, type OfflineMethod, type
 import { useConnectivity, useOfflineSales } from '@/lib/offline/useOffline';
 import { cartItems, cartKey, cartQuantityOfProduct, choiceNames, parseCartKey, useProductOptions, type ProductOptionMap } from '@/lib/productOptions';
 
-type View = 'comidas' | 'lealtad' | 'cuentas' | 'abiertos' | 'marketing' | 'inicio' | 'salon' | 'carta' | 'caja' | 'cocina' | 'inventario' | 'perfil' | 'equipo' | 'horas' | 'ventas' | 'gastos' | 'solicitudes' | 'reportes' | 'costos' | 'horario';
+type View = 'comidas' | 'lealtad' | 'cuentas' | 'abiertos' | 'marketing' | 'inicio' | 'salon' | 'carta' | 'caja' | 'cocina' | 'inventario' | 'perfil' | 'equipo' | 'horas' | 'ventas' | 'gastos' | 'solicitudes' | 'reportes' | 'costos' | 'horario' | 'mesas';
 
 type Product = {
   id: string;
@@ -425,6 +427,7 @@ function App() {
           {can('gastos') && <NavButton icon={<WalletCards size={17} />} label="Compras y gastos" active={view === 'gastos'} onClick={() => setView('gastos')} />}
           {can('solicitudes') && <NavButton icon={<WalletCards size={17} />} label="Solicitudes de gasto" active={view === 'solicitudes'} onClick={() => setView('solicitudes')} />}
           {can('reportes') && <NavButton icon={<BarChart3 size={17} />} label="Reportes" active={view === 'reportes'} onClick={() => setView('reportes')} />}
+          {can('mesas') && <NavButton icon={<Table2 size={17} />} label="Mesas y cuentas" active={view === 'mesas'} onClick={() => setView('mesas')} />}
           {can('horario') && <NavButton icon={<BarChart3 size={17} />} label="Ventas por hora" active={view === 'horario'} onClick={() => setView('horario')} />}
           {can('costos') && <NavButton icon={<Banknote size={17} />} label="Costos por producto" active={view === 'costos'} onClick={() => setView('costos')} />}
           <NavButton icon={<Users size={17} />} label="Mi perfil" active={view === 'perfil'} onClick={() => setView('perfil')} />
@@ -440,7 +443,7 @@ function App() {
         <header className="topbar">
           <button className="nav-toggle" type="button" aria-label="Abrir menú" onClick={() => setNavOpen(true)}><MenuIcon size={22} /></button>
           <div className="mobile-brand"><span className="brand-mark">N</span>Nexora</div>
-          <div className="breadcrumb"><span>{locationName}</span><span>/</span><strong>{view === 'inicio' ? 'Inicio' : view === 'salon' ? 'Salón' : view === 'caja' ? 'Caja' : view === 'cocina' ? 'Cocina' : view === 'inventario' ? 'Inventario' : view === 'perfil' ? 'Mi perfil' : view === 'equipo' ? 'Equipo' : view === 'horas' ? 'Horas' : view === 'ventas' ? 'Ventas' : view === 'gastos' ? 'Compras y gastos' : view === 'solicitudes' ? 'Solicitudes de gasto' : view === 'reportes' ? 'Reportes' : view === 'costos' ? 'Costos por producto' : view === 'horario' ? 'Ventas por hora' : view === 'marketing' ? 'Marketing' : view === 'abiertos' ? 'Pedidos abiertos' : view === 'cuentas' ? 'Cuentas por cobrar' : view === 'lealtad' ? 'Tarjeta de lealtad' : view === 'comidas' ? 'Comida del equipo' : 'Carta y pedidos'}</strong></div>
+          <div className="breadcrumb"><span>{locationName}</span><span>/</span><strong>{view === 'inicio' ? 'Inicio' : view === 'salon' ? 'Salón' : view === 'caja' ? 'Caja' : view === 'cocina' ? 'Cocina' : view === 'inventario' ? 'Inventario' : view === 'perfil' ? 'Mi perfil' : view === 'equipo' ? 'Equipo' : view === 'horas' ? 'Horas' : view === 'ventas' ? 'Ventas' : view === 'gastos' ? 'Compras y gastos' : view === 'solicitudes' ? 'Solicitudes de gasto' : view === 'reportes' ? 'Reportes' : view === 'costos' ? 'Costos por producto' : view === 'horario' ? 'Ventas por hora' : view === 'mesas' ? 'Mesas y cuentas' : view === 'marketing' ? 'Marketing' : view === 'abiertos' ? 'Pedidos abiertos' : view === 'cuentas' ? 'Cuentas por cobrar' : view === 'lealtad' ? 'Tarjeta de lealtad' : view === 'comidas' ? 'Comida del equipo' : 'Carta y pedidos'}</strong></div>
           <div className="topbar-actions"><button className="icon-button" type="button" aria-label="Notificaciones"><Bell size={18} /></button><span className="language">ES</span><span className="avatar">{(profile?.display_name?.slice(0, 2) ?? 'MA').toUpperCase()}</span></div>
         </header>
 
@@ -463,6 +466,7 @@ function App() {
         {shownView === 'solicitudes' && profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'operator') && <ExpenseRequestsView canApprove={MANAGING_ROLES.includes(profile.role)} />}
         {shownView === 'gastos' && profile && MANAGING_ROLES.includes(profile.role) && <PurchasesExpensesView />}
         {shownView === 'horario' && profile && MANAGING_ROLES.includes(profile.role) && <HourlyView />}
+        {shownView === 'mesas' && profile && MANAGING_ROLES.includes(profile.role) && <AdminAccountsView />}
         {shownView === 'costos' && profile?.role === 'owner' && <CostsView />}
         {shownView === 'reportes' && profile && MANAGING_ROLES.includes(profile.role) && <ReportsView onOpenSales={() => setView('ventas')} />}
         {shownView === 'cuentas' && profile && MANAGING_ROLES.includes(profile.role) && <CreditView />}

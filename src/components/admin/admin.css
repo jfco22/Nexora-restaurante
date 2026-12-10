@@ -1,0 +1,27 @@
+.admin-tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+.admin-tabs button { border: 1px solid var(--line, #d9d4c9); background: transparent; padding: 8px 14px; border-radius: 999px; font: inherit; cursor: pointer; }
+.admin-tabs button.selected { background: var(--ink, #1f2a24); color: #fff; border-color: transparent; }
+.admin-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+.admin-filters select, .admin-filters input { padding: 8px 10px; border: 1px solid var(--line, #d9d4c9); border-radius: 8px; font: inherit; background: transparent; }
+.admin-list { display: grid; gap: 8px; }
+.admin-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line, #d9d4c9); border-radius: 12px; background: transparent; width: 100%; text-align: left; font: inherit; cursor: pointer; }
+.admin-row:hover { border-color: currentColor; }
+.admin-row small { display: block; opacity: .7; margin-top: 2px; }
+.admin-row .admin-amount { text-align: right; white-space: nowrap; }
+.admin-warn { color: #b3261e; font-weight: 600; }
+.admin-ok { color: #1b7a3d; }
+.admin-edit-grid { display: grid; grid-template-columns: minmax(0, 1fr) 70px 100px auto; gap: 6px; align-items: center; margin-bottom: 8px; }
+.admin-edit-grid.payments { grid-template-columns: 110px 100px minmax(0, 1fr) auto; }
+.admin-edit-grid input, .admin-edit-grid select, .admin-inline select, .admin-inline input { padding: 8px; border: 1px solid var(--line, #d9d4c9); border-radius: 8px; font: inherit; min-width: 0; background: transparent; width: 100%; }
+.admin-edit-grid .admin-name { font-weight: 600; overflow-wrap: anywhere; }
+.admin-inline { display: grid; gap: 8px; margin-bottom: 8px; }
+.admin-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.admin-danger { color: #b3261e; border-color: #b3261e; }
+.admin-sum { display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.05); margin: 8px 0; gap: 8px; flex-wrap: wrap; }
+.admin-table-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; align-items: end; padding: 12px; border: 1px solid var(--line, #d9d4c9); border-radius: 12px; margin-bottom: 8px; }
+.admin-table-form label { display: grid; gap: 4px; font-size: .85rem; }
+.admin-table-form input, .admin-table-form select { padding: 8px; border: 1px solid var(--line, #d9d4c9); border-radius: 8px; font: inherit; background: transparent; min-width: 0; }
+@media (max-width: 560px) {
+  .admin-edit-grid, .admin-edit-grid.payments { grid-template-columns: 1fr 1fr; }
+  .admin-edit-grid .admin-name { grid-column: 1 / -1; }
+}
