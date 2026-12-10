@@ -3,6 +3,7 @@ import { Check, Send, X } from 'lucide-react';
 import { NumberInput } from '@/components/NumberInput';
 import { formatCurrency } from '@/lib/format';
 import { expenseCategories, expenseMethodLabels, type ExpenseCategory, type ExpenseMethod } from '@/lib/finance';
+import { fetchInventory, formatQuantity, type InventoryItem } from '@/lib/inventory';
 import { approveExpenseRequest, fetchExpenseRequests, rejectExpenseRequest, requestExpense, type ExpenseRequest } from '@/lib/expenseRequests';
 import '@/components/comidas/staff-meals.css';
 
@@ -25,6 +26,13 @@ export function ExpenseRequestsView({ canApprove }: { canApprove: boolean }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const [items, setItems] = useState<InventoryItem[]>([]);
+  const [approving, setApproving] = useState<string | null>(null);
+  const [toInventory, setToInventory] = useState(false);
+  const [itemId, setItemId] = useState('');
+  const [itemQty, setItemQty] = useState('');
+
+  useEffect(() => { if (canApprove) void fetchInventory().then((snap) => setItems(snap.items)); }, [canApprove]);
 
   const load = useCallback(async (): Promise<void> => {
     const result = await fetchExpenseRequests();
@@ -97,7 +105,37 @@ export function ExpenseRequestsView({ canApprove }: { canApprove: boolean }) {
               <strong>{r.description} · {formatCurrency(r.amount_cop)}</strong>
               <small>{expenseCategories[r.category] ?? r.category} · {expenseMethodLabels[r.method] ?? r.method} · {r.spent_on}{r.supplier ? ` · ${r.supplier}` : ''} · pidió {r.requested_by_name} ({when(r.requested_at)})</small>
             </header>
-            {canApprove && (rejecting === r.id ? (
+            {canApprove && approving === r.id && (
+              <div className="meal-actions" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input type="radio" name={`dest-${r.id}`} checked={!toInventory} onChange={() => setToInventory(false)} /> Gasto normal (no toca el inventario)
+                </label>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input type="radio" name={`dest-${r.id}`} checked={toInventory} onChange={() => setToInventory(true)} /> Es una compra de insumo: sumarla al inventario
+                </label>
+                {toInventory && (
+                  <>
+                    <label>Insumo
+                      <select value={itemId} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setItemId(e.target.value)}>
+                        <option value="">Escoger insumo...</option>
+                        {items.map((it: InventoryItem) => <option key={it.id} value={it.id}>{it.name} ({it.unit})</option>)}
+                      </select>
+                    </label>
+                    <label>Cantidad comprada{itemId ? ` (en ${items.find((it: InventoryItem) => it.id === itemId)?.unit ?? ''})` : ''}
+                      <NumberInput value={itemQty} onChange={setItemQty} decimals />
+                    </label>
+                    {itemId && Number(itemQty) > 0 && (
+                      <small className="muted">Costo por {items.find((it: InventoryItem) => it.id === itemId)?.unit}: {formatCurrency(Math.round((r.amount_cop / Number(itemQty)) * 100) / 100)} · stock quedaría en {formatQuantity((items.find((it: InventoryItem) => it.id === itemId)?.current_stock ?? 0) + Number(itemQty), items.find((it: InventoryItem) => it.id === itemId)!.unit)}. No se registra como gasto aparte: cuenta como compra.</small>
+                    )}
+                  </>
+                )}
+                <button className="primary-button" type="button" disabled={busy || (toInventory && (!itemId || !(Number(itemQty) > 0)))}
+                  onClick={() => void run(() => approveExpenseRequest(r.id, toInventory ? { itemId, quantity: Number(itemQty) } : undefined), toInventory ? 'Aprobado: la compra entró al inventario.' : 'Aprobado: quedó registrado como gasto.').then(() => setApproving(null))}>
+                  Confirmar aprobación
+                </button>
+              </div>
+            )}
+            {canApprove && approving !== r.id && (rejecting === r.id ? (
               <div className="meal-actions">
                 <input value={reason} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setReason(e.target.value)} placeholder="Motivo (opcional)" aria-label="Motivo" />
                 <button className="outline-button" type="button" onClick={() => setRejecting(null)}>Cancelar</button>
@@ -105,7 +143,7 @@ export function ExpenseRequestsView({ canApprove }: { canApprove: boolean }) {
               </div>
             ) : (
               <div className="meal-actions">
-                <button className="primary-button" type="button" disabled={busy} onClick={() => void run(() => approveExpenseRequest(r.id), 'Aprobado: quedó registrado como gasto.')}><Check size={16} /> Aprobar</button>
+                <button className="primary-button" type="button" disabled={busy} onClick={() => { setApproving(approving === r.id ? null : r.id); setToInventory(false); setItemId(''); setItemQty(''); }}><Check size={16} /> Aprobar</button>
                 <button className="outline-button" type="button" disabled={busy} onClick={() => { setRejecting(r.id); setReason(''); }}><X size={16} /> Rechazar</button>
               </div>
             ))}
@@ -120,7 +158,7 @@ export function ExpenseRequestsView({ canApprove }: { canApprove: boolean }) {
             {history.map((r: ExpenseRequest) => (
               <li key={r.id}>
                 <div><strong>{r.description} · {formatCurrency(r.amount_cop)}</strong>
-                  <small>{when(r.requested_at)} · pidió {r.requested_by_name}{r.decided_by_name ? ` · ${statusLabel[r.status].toLowerCase()} por ${r.decided_by_name}` : ''}{r.reject_reason ? ` · motivo: ${r.reject_reason}` : ''}</small></div>
+                  <small>{when(r.requested_at)} · pidió {r.requested_by_name}{r.decided_by_name ? ` · ${statusLabel[r.status].toLowerCase()} por ${r.decided_by_name}` : ''}{r.reject_reason ? ` · motivo: ${r.reject_reason}` : ''}{r.item_name ? ` · entró al inventario: ${r.item_quantity} ${r.item_unit} de ${r.item_name}` : ''}</small></div>
                 <span className={`meal-status ${r.status}`}>{statusLabel[r.status]}</span>
               </li>
             ))}

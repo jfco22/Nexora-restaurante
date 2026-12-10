@@ -6,6 +6,7 @@ export type ExpenseRequest = {
   id: string; spent_on: string; category: ExpenseCategory; description: string; supplier: string | null; amount_cop: number;
   method: ExpenseMethod; status: 'pending' | 'approved' | 'rejected'; requested_at: string; requested_by_name: string;
   decided_at: string | null; decided_by_name: string | null; reject_reason: string | null;
+  item_name?: string | null; item_quantity?: number | null; item_unit?: string | null;
 };
 
 const friendly = (error: { code?: string; message?: string }): string =>
@@ -27,8 +28,11 @@ export async function requestExpense(input: { spentOn: string; category: Expense
   return error ? friendly(error) : null;
 }
 
-export async function approveExpenseRequest(id: string): Promise<string | null> {
-  const { error } = await supabase.rpc('approve_nexora_expense_request', { request_id_input: id });
+/** Sin insumo: gasto normal. Con insumo y cantidad: entra al inventario como compra. */
+export async function approveExpenseRequest(id: string, inventory?: { itemId: string; quantity: number }): Promise<string | null> {
+  const { error } = await supabase.rpc('approve_nexora_expense_request', inventory
+    ? { request_id_input: id, item_id_input: inventory.itemId, quantity_input: inventory.quantity }
+    : { request_id_input: id });
   return error ? friendly(error) : null;
 }
 
