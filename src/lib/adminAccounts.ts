@@ -67,3 +67,17 @@ export const moveOrder = (orderId: string, tableId: string | null): Promise<stri
 export const setOrderStatus = (orderId: string, status: string, reopen: boolean): Promise<string | null> =>
   call('admin_set_nexora_order_status', { order_id_input: orderId, status_input: status, reopen_input: reopen });
 export const deleteOrder = (orderId: string): Promise<string | null> => call('admin_delete_nexora_order', { order_id_input: orderId });
+
+export type AccountHealthRow = { order_id: string; order_number: number; kind: string; detail: string; total_cop: number; paid_cop: number; created_at: string };
+export const healthKindLabels: Record<string, string> = {
+  cerrada_no_cuadra: 'Cuenta cerrada que no cuadra',
+  cobro_de_mas: 'Se cobró de más',
+  completada_sin_cobrar: 'Entregada y sin cobrar',
+  sin_descuento_inventario: 'No descontó inventario',
+};
+
+export async function fetchAccountHealth(): Promise<{ rows: AccountHealthRow[]; error: string | null }> {
+  const { data, error } = await supabase.rpc('list_nexora_account_health');
+  if (error) return { rows: [], error: /PGRST202|Could not find the function/i.test(error.message ?? '') ? 'Falta aplicar la actualización del candado de cuentas (archivo 116).' : userFacingError(error) };
+  return { rows: (data ?? []) as AccountHealthRow[], error: null };
+}

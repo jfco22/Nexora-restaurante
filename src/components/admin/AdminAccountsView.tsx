@@ -5,7 +5,7 @@ import { formatCurrency } from '@/lib/format';
 import { paymentMethodLabels } from '@/lib/tableAccount';
 import {
   addItem, deleteOrder, deletePayment, deleteTable, fetchAdminOrders, fetchAdminTables, fetchCatalog, moveOrder, orderStatusLabels,
-  removeItem, saveTable, savePayment, setOrderStatus, tableStatusLabels, updateItem,
+  removeItem, saveTable, fetchAccountHealth, healthKindLabels, type AccountHealthRow, savePayment, setOrderStatus, tableStatusLabels, updateItem,
   type AdminItem, type AdminOrder, type AdminPayment, type AdminTable, type CatalogItem,
 } from '@/lib/adminAccounts';
 import '@/components/salon/account.css';
@@ -17,7 +17,7 @@ const whereOf = (o: AdminOrder): string => o.nexora_tables?.name ? (/^mesa\b/i.t
 
 /** Para propietario y gerente: corregir mesas y cuentas (productos, pagos, mesa, estado) y borrar cuentas. Todo queda en el registro de cambios. */
 export function AdminAccountsView() {
-  const [tab, setTab] = useState<'cuentas' | 'mesas'>('cuentas');
+  const [tab, setTab] = useState<'cuentas' | 'mesas' | 'revision'>('cuentas');
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [tables, setTables] = useState<AdminTable[]>([]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
@@ -26,9 +26,13 @@ export function AdminAccountsView() {
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [health, setHealth] = useState<AccountHealthRow[]>([]);
+  const [healthError, setHealthError] = useState<string | null>(null);
 
   const load = useCallback(async (): Promise<void> => {
-    const [o, t] = await Promise.all([fetchAdminOrders(days), fetchAdminTables()]);
+    const [o, t, h] = await Promise.all([fetchAdminOrders(days), fetchAdminTables(), fetchAccountHealth()]);
+    setHealth(h.rows);
+    setHealthError(h.error);
     setError(o.error ?? t.error);
     setOrders(o.orders);
     setTables(t.tables);
@@ -61,6 +65,7 @@ export function AdminAccountsView() {
       <div className="admin-tabs" role="tablist">
         <button type="button" className={tab === 'cuentas' ? 'selected' : ''} onClick={() => setTab('cuentas')}>Cuentas</button>
         <button type="button" className={tab === 'mesas' ? 'selected' : ''} onClick={() => setTab('mesas')}>Mesas</button>
+        <button type="button" className={tab === 'revision' ? 'selected' : ''} onClick={() => setTab('revision')}>Revisión{health.length > 0 ? ` (${health.length})` : ''}</button>
       </div>
 
       {tab === 'cuentas' && (
@@ -97,6 +102,20 @@ export function AdminAccountsView() {
             </div>
           )}
         </>
+      )}
+
+      {tab === 'revision' && (
+        <div className="admin-list">
+          <p className="muted">Cuentas de los últimos 60 días que no cuadran o tienen algo raro. Toca una para corregirla.</p>
+          {healthError && <p className="auth-feedback error" role="alert">{healthError}</p>}
+          {!healthError && health.length === 0 && <p className="account-empty">Todo cuadra. No hay cuentas por revisar.</p>}
+          {health.map((h: AccountHealthRow) => (
+            <button key={`${h.order_id}-${h.kind}`} type="button" className="admin-row" onClick={() => { setTab('cuentas'); setDays(90); setStateFilter('todas'); setSearch(String(h.order_number)); setSelectedId(h.order_id); }}>
+              <span><strong>#{h.order_number} · {healthKindLabels[h.kind] ?? h.kind}</strong><small>{h.detail} · {when(h.created_at)}</small></span>
+              <span className="admin-amount"><strong>{formatCurrency(h.total_cop)}</strong><small className="admin-warn">cobrado {formatCurrency(h.paid_cop)}</small></span>
+            </button>
+          ))}
+        </div>
       )}
 
       {tab === 'mesas' && <TablesAdmin tables={tables} onChanged={load} />}

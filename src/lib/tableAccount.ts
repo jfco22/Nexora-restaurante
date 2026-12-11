@@ -17,6 +17,7 @@ export type AccountPayment = {
   status: PaymentState;
   amount_cop: number;
   reference: string | null;
+  nexora_payment_items?: { order_item_id: string; quantity: number }[] | null;
 };
 
 export type TableAccount = {
@@ -52,7 +53,7 @@ type AccountRow = {
 export async function fetchOpenTableAccount(tableId: string): Promise<{ account: TableAccount | null; error: string | null }> {
   const { data, error } = await supabase
     .from('nexora_orders')
-    .select('id, order_number, status, total_cop, credit_status, credit_customer_id, nexora_order_items(id, product_name, quantity, unit_price_cop, line_total_cop), nexora_payments(id, method, status, amount_cop, reference)')
+    .select('id, order_number, status, total_cop, credit_status, credit_customer_id, nexora_order_items(id, product_name, quantity, unit_price_cop, line_total_cop), nexora_payments(id, method, status, amount_cop, reference, nexora_payment_items(order_item_id, quantity))')
     .eq('table_id', tableId)
     .in('status', openAccountStatuses)
     .neq('payment_status', 'paid')
