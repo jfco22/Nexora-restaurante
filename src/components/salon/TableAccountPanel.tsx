@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Users, CheckCircle2, Minus, Plus, Trash2, Wallet, X } from 'lucide-react';
 import '@/components/salon/account.css';
 import { AccountProductPicker } from '@/components/salon/AccountProductPicker';
-import { PaymentDialog } from '@/components/salon/PaymentDialog';
+import { PaymentPlanDialog, type PlanLine } from '@/components/payments/PaymentPlanDialog';
+import { registerPaymentsBatch, sendToKitchenWithPayments, type PaymentRowInput } from '@/lib/payments';
 import { CreditChargeDialog } from '@/components/salon/CreditChargeDialog';
 import { cancelCreditRequest, fetchCreditCustomersBasic, requestCreditCharge, type CreditCustomerBasic } from '@/lib/credit';
 import { formatCurrency } from '@/lib/format';
@@ -35,6 +36,7 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged, canC
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [sendPayOpen, setSendPayOpen] = useState(false);
   const [creditOpen, setCreditOpen] = useState(false);
   const [creditName, setCreditName] = useState<string | null>(null);
   const [creditCustomers, setCreditCustomers] = useState<CreditCustomerBasic[]>([]);
@@ -91,9 +93,29 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged, canC
     return runAction('add_nexora_table_order_items', { order_id_input: account.id, items }, 'Productos agregados a la cuenta.');
   };
 
-  const registerPayment = (method: string, amount: number, reference: string | null): Promise<string | null> => {
-    if (!account) return Promise.resolve('La cuenta ya no está disponible.');
-    return runAction('register_nexora_payment', { order_id_input: account.id, method_input: method, amount_input: amount, reference_input: reference }, 'Pago registrado.');
+  const planLines = (): PlanLine[] => (account?.lines ?? []).map((line) => ({
+    id: line.id, name: line.product_name, quantity: line.quantity, unitPrice: line.unit_price_cop,
+    covered: (account?.payments ?? []).reduce((sum: number, payment: AccountPayment) => sum + (payment.nexora_payment_items ?? []).filter((i) => i.order_item_id === line.id).reduce((s: number, i) => s + i.quantity, 0), 0),
+  }));
+
+  const registerRows = async (rows: PaymentRowInput[]): Promise<string | null> => {
+    if (!account) return 'La cuenta ya no está disponible.';
+    const failure = await registerPaymentsBatch(account.id, rows);
+    if (failure) return failure;
+    setMessage(rows.length === 1 ? 'Pago registrado.' : 'Pagos registrados.');
+    onChanged();
+    await loadAccount();
+    return null;
+  };
+
+  const sendWithPayments = async (rows: PaymentRowInput[]): Promise<string | null> => {
+    if (!account) return 'La cuenta ya no está disponible.';
+    const failure = await sendToKitchenWithPayments(account.id, rows);
+    if (failure) return failure;
+    setMessage(rows.length > 0 ? 'Cuenta enviada a cocina y pagos registrados.' : 'Cuenta enviada a cocina.');
+    onChanged();
+    await loadAccount();
+    return null;
   };
 
   const confirmPayment = (paymentId: string, reference: string): Promise<string | null> =>
@@ -242,6 +264,9 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged, canC
                   </label>
                 )}
                 <button className="primary-button" type="button" disabled={busy || account.lines.length === 0} onClick={sendToKitchen}>{sendCustomerId ? 'Enviar a cocina y cargar al cliente' : 'Enviar a cocina'}</button>
+                {!sendCustomerId && (
+                  <button className="outline-button" type="button" disabled={busy || account.lines.length === 0} onClick={() => setSendPayOpen(true)}><Wallet size={15} /> Escoger cómo se paga y enviar</button>
+                )}
                 {account.lines.length === 0 && <small className="form-problem-inline">Agrega al menos un producto con "Agregar productos" para poder enviar a cocina.</small>}
                 {account.payments.length === 0 && (
                   <button className="account-danger-button" type="button" disabled={busy} onClick={() => void cancelAccount()}><Trash2 size={14} /> Cancelar cuenta</button>
@@ -265,7 +290,8 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged, canC
 
         {pickerOpen && <AccountProductPicker onAddItems={addItems} onClose={() => setPickerOpen(false)} />}
         {creditOpen && <CreditChargeDialog total={account?.total_cop ?? 0} isManager={isManager} onConfirm={chargeToCustomer} onClose={() => setCreditOpen(false)} />}
-        {paymentOpen && <PaymentDialog balance={Math.max(balance, 0)} onRegister={registerPayment} onClose={() => setPaymentOpen(false)} />}
+        {paymentOpen && <PaymentPlanDialog mode="pay" title="Cobrar cuenta" lines={planLines()} balance={Math.max(balance, 0)} onSubmit={registerRows} onClose={() => setPaymentOpen(false)} />}
+        {sendPayOpen && account && <PaymentPlanDialog mode="send" title="Enviar a cocina y cobrar" lines={planLines()} balance={account.total_cop} onSubmit={sendWithPayments} onClose={() => setSendPayOpen(false)} />}
       </aside>
     </div>
   );

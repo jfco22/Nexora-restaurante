@@ -1,0 +1,27 @@
+.payplan { display: flex; flex-direction: column; width: min(560px, 100%); max-height: calc(100vh - 40px); border-radius: 16px; background: #fff; box-shadow: 0 24px 60px rgba(31, 41, 36, 0.2); overflow: hidden; }
+.payplan-body { padding: 0 22px 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.payplan-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.payplan-summary div { padding: 10px 12px; border-radius: 10px; background: #f7faf5; display: flex; flex-direction: column; gap: 2px; }
+.payplan-summary span { font-size: .7rem; color: #758179; }
+.payplan-summary strong { font-size: 1.05rem; color: #2a332e; }
+.payplan-summary .left strong { color: #b3261e; }
+.payplan-summary .left.zero strong { color: #1b7a3d; }
+.payplan-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.payplan-rows li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #e3e8e0; border-radius: 10px; }
+.payplan-rows li small { display: block; color: #758179; }
+.payplan-add { border: 1px dashed #c9d2c6; border-radius: 12px; padding: 12px; display: grid; gap: 10px; }
+.payplan-kind { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.payplan-kind button, .payplan-methods button { padding: 9px 8px; border-radius: 10px; border: 1px solid #d5dcd2; background: transparent; font: inherit; cursor: pointer; }
+.payplan-kind button.selected, .payplan-methods button.selected { background: #1f2a24; color: #fff; border-color: transparent; }
+.payplan-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.payplan-lines { display: grid; gap: 6px; }
+.payplan-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.payplan-line small { color: #758179; display: block; }
+.payplan-step { display: flex; align-items: center; gap: 8px; }
+.payplan-step button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #d5dcd2; background: transparent; cursor: pointer; font-size: 1rem; line-height: 1; }
+.payplan-step button:disabled { opacity: .35; cursor: default; }
+.payplan-step b { min-width: 18px; text-align: center; }
+.payplan-add label { display: flex; flex-direction: column; gap: 4px; font-size: .76rem; font-weight: 600; color: #4e5b52; }
+.payplan-add input:not([type=checkbox]) { padding: 9px 10px; border: 1px solid #d5dcd2; border-radius: 8px; font: inherit; }
+.payplan-footer { padding: 12px 22px 18px; display: grid; gap: 8px; border-top: 1px solid #eef1ec; }
+@media (max-width: 480px) { .payplan-summary { grid-template-columns: 1fr 1fr; } }

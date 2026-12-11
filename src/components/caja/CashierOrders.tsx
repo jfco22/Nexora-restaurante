@@ -6,6 +6,8 @@ import { changeSaleDate } from '@/lib/finance';
 import { fetchCreditCustomersBasic, type CreditCustomerBasic } from '@/lib/credit';
 import '@/components/salon/account.css';
 import '@/components/comidas/staff-meals.css';
+import { PaymentPlanDialog } from '@/components/payments/PaymentPlanDialog';
+import { approveOrderSplitPayment, type PaymentRowInput } from '@/lib/payments';
 import { EditPendingOrderDialog } from '@/components/caja/EditPendingOrderDialog';
 import './cashier-orders.css';
 
@@ -94,6 +96,7 @@ function PendingOrderCard({ order, customers, isManager, readOnly, onApproved }:
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [splitOpen, setSplitOpen] = useState(false);
   const [reason, setReason] = useState('');
 
   const reject = async (): Promise<void> => {
@@ -151,6 +154,23 @@ function PendingOrderCard({ order, customers, isManager, readOnly, onApproved }:
     }
     setBusy(false);
     await onApproved();
+  };
+
+  const approveSplit = async (rows: PaymentRowInput[]): Promise<string | null> => {
+    const result = await approveOrderSplitPayment(order.id, rows);
+    if (result.error) return result.error;
+    if (isManager && saleDate) {
+      const failure = result.paymentId ? await changeSaleDate(result.paymentId, saleDate, 'Fecha indicada al aprobar en Caja') : 'No se encontró el pago aprobado.';
+      if (failure) {
+        setSplitOpen(false);
+        setApprovedWithError(true);
+        setError(`El pago quedó aprobado, pero no se pudo cambiar la fecha: ${failure} Puedes cambiarla desde Ventas.`);
+        return null;
+      }
+    }
+    setSplitOpen(false);
+    await onApproved();
+    return null;
   };
 
   return (
@@ -220,12 +240,23 @@ function PendingOrderCard({ order, customers, isManager, readOnly, onApproved }:
       ) : (
         <div className="cashier-card-actions">
           <button className="outline-button" type="button" disabled={busy} onClick={() => { setRejecting(true); setError(null); }}><XCircle size={16} /> Rechazar</button>
+          <button className="outline-button" type="button" disabled={busy} onClick={() => setSplitOpen(true)}>Dividir el pago</button>
           <button className="primary-button" type="button" disabled={busy} onClick={() => void approve()}>
             <CheckCircle2 size={16} /> {busy ? 'Aprobando...' : 'Aprobar pago'}
           </button>
         </div>
       )}
       </>)}
+      {splitOpen && (
+        <PaymentPlanDialog
+          mode="approve"
+          title={`Dividir el pago del pedido #${order.order_number}`}
+          lines={order.nexora_order_items.map((i) => ({ id: i.id, name: i.product_name, quantity: i.quantity, unitPrice: i.unit_price_cop, covered: 0 }))}
+          balance={order.total_cop}
+          onSubmit={approveSplit}
+          onClose={() => setSplitOpen(false)}
+        />
+      )}
     </article>
   );
 }
