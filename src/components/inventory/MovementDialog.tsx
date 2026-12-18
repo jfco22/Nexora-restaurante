@@ -29,6 +29,8 @@ const buyUnitsFor = (unit: InventoryItem['unit']): BuyUnit[] => {
   return [];
 };
 const round4 = (value: number): number => Math.round(value * 10000) / 10000;
+/** Fecha de hoy en Colombia como AAAA-MM-DD (para el selector de fecha de la compra). */
+const todayInBogota = (): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
 const kindOptions: { value: MovementKind; hint: string }[] = [
   { value: 'purchase', hint: 'Suma al stock y actualiza el costo unitario.' },
@@ -47,6 +49,8 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
   const [quantity, setQuantity] = useState('');
   const [unitCost, setUnitCost] = useState(String(item.unit_cost_cop));
   const [note, setNote] = useState('');
+  const today = todayInBogota();
+  const [purchaseDate, setPurchaseDate] = useState(today);
   const buyUnits = buyUnitsFor(item.unit);
   const [buyUnitId, setBuyUnitId] = useState(buyUnits[0]?.id ?? '');
   const [kilos, setKilos] = useState('');
@@ -97,7 +101,8 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
     : Math.abs(parsedQuantity) > 1000000 ? 'La cantidad es demasiado grande.'
     : !costValid ? 'Escribe el costo por unidad (un número, puede ser 0).'
     : null;
-  const canSubmit = quantityValid && costValid && !busy;
+  const dateValid = kind !== 'purchase' || (purchaseDate !== '' && purchaseDate <= today);
+  const canSubmit = quantityValid && costValid && dateValid && !busy;
 
   const effect = quantityValid
     ? kind === 'waste' ? -parsedQuantity : parsedQuantity
@@ -116,6 +121,7 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
       parsedQuantity,
       kind === 'purchase' ? parsedCost : null,
       note.trim() || null,
+      kind === 'purchase' && purchaseDate && purchaseDate < today ? purchaseDate : null,
     );
     if (failure) {
       setError(failure);
@@ -193,6 +199,14 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
               </label>
             )}
           </div>
+          )}
+
+          {kind === 'purchase' && (
+            <label>
+              Fecha de la compra
+              <input type="date" value={purchaseDate} max={today} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPurchaseDate(event.target.value)} />
+              <small>{purchaseDate < today ? 'La compra queda registrada en esa fecha. El costo del insumo solo cambia si es la compra más reciente.' : 'Hoy. Cámbiala si la compra fue otro día.'}</small>
+            </label>
           )}
 
           <label>
