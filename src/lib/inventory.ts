@@ -140,14 +140,20 @@ export async function registerInventoryMovement(
   quantity: number,
   unitCost: number | null,
   note: string | null,
+  movementDate: string | null = null,
 ): Promise<string | null> {
+  // La fecha solo se envía si es distinta de hoy: así la pantalla sigue funcionando aunque falte aplicar la actualización de la base de datos (archivo 163).
   const { error } = await supabase.rpc('register_nexora_inventory_movement', {
     item_id_input: itemId,
     kind_input: kind,
     quantity_input: quantity,
     unit_cost_input: unitCost,
     note_input: note,
+    ...(movementDate ? { movement_date_input: movementDate } : {}),
   });
+  if (error && movementDate && /PGRST202|Could not find the function/i.test(error.message)) {
+    return 'Falta aplicar una actualización de la base de datos (archivo 163, fecha de la compra).';
+  }
   return error ? userFacingError(error) : null;
 }
 
