@@ -14,6 +14,8 @@ export type InventoryItem = {
   current_stock: number;
   unit_cost_cop: number;
   is_active: boolean;
+  /** Gramos que pesa 1 ml de este insumo (agua 1, leche 1,03...). Sirve para comprar o contar en litros u onzas líquidas. Opcional. */
+  density_g_per_ml?: number | null;
 };
 
 export type InventoryItemInput = {
@@ -21,6 +23,7 @@ export type InventoryItemInput = {
   unit: InventoryUnit;
   storage_location: StorageLocation;
   min_stock: number;
+  density_g_per_ml?: number | null;
 };
 
 export type CatalogProduct = { id: string; name: string; category: string };
@@ -74,11 +77,17 @@ export async function fetchInventory(): Promise<InventorySnapshot> {
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
 
+  const withDensity = await supabase
+    .from('nexora_inventory_items')
+    .select('id, name, unit, storage_location, min_stock, current_stock, unit_cost_cop, is_active, density_g_per_ml')
+    .order('name');
+  // Si todavía no se aplicó el archivo 180 (columna de densidad), se carga igual sin ella.
+  const baseItems = withDensity.error
+    ? await supabase.from('nexora_inventory_items').select('id, name, unit, storage_location, min_stock, current_stock, unit_cost_cop, is_active').order('name')
+    : withDensity;
+
   const [itemsResult, usageResult] = await Promise.all([
-    supabase
-      .from('nexora_inventory_items')
-      .select('id, name, unit, storage_location, min_stock, current_stock, unit_cost_cop, is_active')
-      .order('name'),
+    Promise.resolve(baseItems),
     supabase
       .from('nexora_inventory_movements')
       .select('item_id, quantity')
@@ -115,6 +124,7 @@ export async function saveInventoryItem(itemId: string | null, input: InventoryI
     unit: input.unit,
     storage_location: input.storage_location,
     min_stock: input.min_stock,
+    ...(input.density_g_per_ml !== undefined ? { density_g_per_ml: input.density_g_per_ml } : {}),
   };
   const { error } = itemId
     ? await supabase.from('nexora_inventory_items').update(payload).eq('id', itemId)
@@ -198,4 +208,18 @@ export async function deactivateRecipeLine(productId: string, itemId: string): P
     .eq('product_id', productId)
     .eq('item_id', itemId);
   return error ? userFacingError(error) : null;
+}
+
+/**
+ * Cuántas recetas, opciones de producto y cocinas usan este insumo (o null si no se pudo saber).
+ * Si es 0, el insumo no se descuenta al vender: hay que crear una receta.
+ */
+export async function fetchItemRecipeUsage(itemId: string): Promise<number | null> {
+  const [products, options, kitchen] = await Promise.all([
+    supabase.from('nexora_product_recipes').select('item_id', { count: 'exact', head: true }).eq('item_id', itemId).eq('is_active', true),
+    supabase.from('nexora_option_choice_lines').select('item_id', { count: 'exact', head: true }).eq('item_id', itemId),
+    supabase.from('nexora_preparation_lines').select('item_id', { count: 'exact', head: true }).eq('item_id', itemId),
+  ]);
+  if (products.error || options.error || kitchen.error) return null;
+  return (products.count ?? 0) + (options.count ?? 0) + (kitchen.count ?? 0);
 }

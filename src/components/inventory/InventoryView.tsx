@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChefHat, Clock, ShoppingBasket, Boxes, Soup, Upload } from 'lucide-react';
+import { ChefHat, Clock, History, ShoppingBasket, Boxes, Soup, Upload } from 'lucide-react';
 import { RecipeImportDialog } from '@/components/inventory/RecipeImportDialog';
 import { fetchInventory, type InventoryItem } from '@/lib/inventory';
 import { InventoryStockTab } from '@/components/inventory/InventoryStockTab';
@@ -7,16 +7,18 @@ import { FreshnessTab } from '@/components/inventory/FreshnessTab';
 import { PreparationsTab } from '@/components/inventory/PreparationsTab';
 import { RecipesTab } from '@/components/inventory/RecipesTab';
 import { ShoppingTab } from '@/components/inventory/ShoppingTab';
+import { PurchaseHistoryTab } from '@/components/inventory/PurchaseHistoryTab';
 import '@/components/inventory/inventory.css';
 import '@/components/inventory/inventory-import.css';
 
-type InventoryTab = 'stock' | 'recipes' | 'cook' | 'shopping' | 'alerts';
+type InventoryTab = 'stock' | 'recipes' | 'cook' | 'shopping' | 'purchases' | 'alerts';
 
 const tabs: { value: InventoryTab; label: string; icon: React.ReactNode }[] = [
   { value: 'stock', label: 'Insumos', icon: <Boxes size={16} /> },
   { value: 'recipes', label: 'Recetas', icon: <Soup size={16} /> },
   { value: 'cook', label: 'Cocinar', icon: <ChefHat size={16} /> },
   { value: 'shopping', label: 'Por comprar', icon: <ShoppingBasket size={16} /> },
+  { value: 'purchases', label: 'Historial de compras', icon: <History size={16} /> },
   { value: 'alerts', label: 'Asistente', icon: <Clock size={16} /> },
 ];
 
@@ -62,7 +64,7 @@ export function InventoryView({ onImport, canManage, isKitchen = false, canSeeAl
       </div>
 
       <div className="inventory-tabs" role="tablist" aria-label="Secciones de inventario">
-        {tabs.filter((option) => (canManage || (option.value !== 'recipes' && (option.value !== 'cook' || isKitchen))) && (option.value !== 'alerts' || canSeeAlerts)).map((option) => (
+        {tabs.filter((option) => (canManage || (option.value !== 'recipes' && (option.value !== 'cook' || isKitchen))) && (option.value !== 'alerts' || canSeeAlerts) && (option.value !== 'purchases' || canManage)).map((option) => (
           <button
             key={option.value}
             type="button"
@@ -85,6 +87,7 @@ export function InventoryView({ onImport, canManage, isKitchen = false, canSeeAl
       {loaded && canManage && tab === 'recipes' && <RecipesTab key={recipesVersion} items={items} />}
       {loaded && (canManage || isKitchen) && tab === 'cook' && <PreparationsTab items={items} onChanged={loadInventory} restricted={!canManage} canSellOnMenu={canManage} />}
       {loaded && tab === 'shopping' && <ShoppingTab items={items} />}
+      {canManage && tab === 'purchases' && <PurchaseHistoryTab />}
       {canSeeAlerts && tab === 'alerts' && <FreshnessTab canSeeSales={canManage} />}
       {recipeImportOpen && (
         <RecipeImportDialog

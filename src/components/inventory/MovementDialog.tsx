@@ -1,8 +1,9 @@
 import { NumberInput } from '@/components/NumberInput';
-import { useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertTriangle, X } from 'lucide-react';
 import '@/components/salon/account.css';
 import {
+  fetchItemRecipeUsage,
   formatQuantity,
   movementLabels,
   registerInventoryMovement,
@@ -13,21 +14,7 @@ import { formatCurrency } from '@/lib/format';
 import { FormProblem } from '@/components/FormProblem';
 import { parseDecimalText } from '@/lib/formProblems';
 
-/** Unidades en las que se puede comprar un insumo. `factor` = cuántas unidades del insumo hay en 1 de la unidad de compra (la libra son 500 g). */
-type BuyUnit = { id: string; plural: string; singular: string; factor: number };
-const GRAMS: BuyUnit[] = [
-  { id: 'kg', plural: 'Kilos', singular: 'kilo', factor: 1000 },
-  { id: 'lb', plural: 'Libras', singular: 'libra', factor: 500 },
-  { id: 'g', plural: 'Gramos', singular: 'gramo', factor: 1 },
-  { id: 'oz', plural: 'Onzas', singular: 'onza', factor: 28.3495 },
-];
-const buyUnitsFor = (unit: InventoryItem['unit']): BuyUnit[] => {
-  if (unit === 'g') return GRAMS;
-  if (unit === 'kg') return [{ id: 'kg', plural: 'Kilos', singular: 'kilo', factor: 1 }, { id: 'lb', plural: 'Libras', singular: 'libra', factor: 0.5 }, { id: 'g', plural: 'Gramos', singular: 'gramo', factor: 0.001 }];
-  if (unit === 'ml') return [{ id: 'l', plural: 'Litros', singular: 'litro', factor: 1000 }, { id: 'ml', plural: 'Mililitros', singular: 'mililitro', factor: 1 }];
-  if (unit === 'l') return [{ id: 'l', plural: 'Litros', singular: 'litro', factor: 1 }, { id: 'ml', plural: 'Mililitros', singular: 'mililitro', factor: 0.001 }];
-  return [];
-};
+import { buyUnitsForItem, type BuyUnit } from '@/lib/units';
 const round4 = (value: number): number => Math.round(value * 10000) / 10000;
 /** Fecha de hoy en Colombia como AAAA-MM-DD (para el selector de fecha de la compra). */
 const todayInBogota = (): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -47,11 +34,18 @@ type MovementDialogProps = {
 export function MovementDialog({ item, onRegistered, onClose }: MovementDialogProps) {
   const [kind, setKind] = useState<MovementKind>('purchase');
   const [quantity, setQuantity] = useState('');
-  const [unitCost, setUnitCost] = useState(String(item.unit_cost_cop));
+  // El costo empieza vacío en cada registro: cada compra puede tener un valor distinto.
+  const [unitCost, setUnitCost] = useState('');
+  const [recipeUses, setRecipeUses] = useState<number | null>(null);
+  useEffect(() => {
+    let active = true;
+    void fetchItemRecipeUsage(item.id).then((count) => { if (active) setRecipeUses(count); });
+    return () => { active = false; };
+  }, [item.id]);
   const [note, setNote] = useState('');
   const today = todayInBogota();
   const [purchaseDate, setPurchaseDate] = useState(today);
-  const buyUnits = buyUnitsFor(item.unit);
+  const buyUnits = buyUnitsForItem(item);
   const [buyUnitId, setBuyUnitId] = useState(buyUnits[0]?.id ?? '');
   const [kilos, setKilos] = useState('');
   const [total, setTotal] = useState('');
@@ -157,6 +151,9 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
             ))}
           </div>
           <p className="payment-hint">{hint}</p>
+          {recipeUses === 0 && (
+            <p className="similar-unit-warning" role="alert"><AlertTriangle size={14} /> «{item.name}» no está en ninguna receta ni cocina, así que no se descuenta cuando vendes. Créale una receta en la pestaña Recetas para que el inventario baje solo.</p>
+          )}
 
           {weightMode ? (
             <>
@@ -196,6 +193,7 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
               <label>
                 Costo por {item.unit}
                 <NumberInput value={unitCost} onChange={setUnitCost} decimals />
+                {item.unit_cost_cop > 0 && <small>Último costo: ${item.unit_cost_cop.toLocaleString('es-CO', { maximumFractionDigits: 4 })} por {item.unit}</small>}
               </label>
             )}
           </div>

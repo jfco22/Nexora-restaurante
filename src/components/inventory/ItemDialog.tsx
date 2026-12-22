@@ -35,6 +35,10 @@ export function ItemDialog({ item, knownItems = [], canSellOnMenu = false, onSav
   const [unit, setUnit] = useState<InventoryUnit>(item?.unit ?? 'unidad');
   const [location, setLocation] = useState<StorageLocation>(item?.storage_location ?? 'bodega');
   const [minStock, setMinStock] = useState(String(item?.min_stock ?? 0));
+  const [density, setDensity] = useState(item?.density_g_per_ml ? String(item.density_g_per_ml) : '');
+  const [densityTouched, setDensityTouched] = useState(false);
+  const parsedDensity = density.trim() === '' ? null : Number(density.trim().replace(',', '.'));
+  const densityValid = parsedDensity === null || (Number.isFinite(parsedDensity) && parsedDensity > 0 && parsedDensity <= 5);
   const [onMenu, setOnMenu] = useState(false);
   const [menuCategory, setMenuCategory] = useState('');
   const [menuPrice, setMenuPrice] = useState('');
@@ -54,7 +58,7 @@ export function ItemDialog({ item, knownItems = [], canSellOnMenu = false, onSav
   const nameValid = name.trim().length >= 1 && name.trim().length <= 80;
   const minValid = minStock.trim() !== '' && Number.isFinite(parsedMin) && parsedMin >= 0 && parsedMin <= 1000000;
   const menuReady = !onMenu || (menuCategory !== '' && menuPrice.trim() !== '' && Number(menuPrice) >= 0 && Number(menuQuantity) > 0);
-  const canSubmit = nameValid && minValid && menuReady && !busy;
+  const canSubmit = nameValid && minValid && menuReady && densityValid && !busy;
   const problem = !nameValid ? (name.trim() === '' ? 'Escribe el nombre del insumo (ej. Queso mozzarella).' : 'El nombre es demasiado largo (máximo 80 letras).')
     : !minValid ? (minStock.trim() === '' ? 'Escribe el stock mínimo para alertar (usa 0 si no quieres alerta).' : 'El stock mínimo debe ser un número igual o mayor que 0.')
     : onMenu && !menuCategory ? 'Escoge la categoría de la carta de la lista.'
@@ -113,7 +117,8 @@ export function ItemDialog({ item, knownItems = [], canSellOnMenu = false, onSav
     }
     setSimilar(null);
     setBusy(true);
-    const itemInput = { name, unit, storage_location: location, min_stock: parsedMin };
+    const sendsDensity = (unit === 'g' || unit === 'kg') && (densityTouched || item?.density_g_per_ml !== undefined);
+    const itemInput = { name, unit, storage_location: location, min_stock: parsedMin, ...(sendsDensity ? { density_g_per_ml: parsedDensity } : {}) };
     const failure = !item && onMenu
       ? await createInventoryItemOnMenu(itemInput, { category: menuCategory, price: Number(menuPrice), quantityPerSale: Number(menuQuantity) })
       : await saveInventoryItem(item?.id ?? null, itemInput);
@@ -161,6 +166,15 @@ export function ItemDialog({ item, knownItems = [], canSellOnMenu = false, onSav
             Stock mínimo para alertar
             <NumberInput value={minStock} onChange={setMinStock} decimals />
           </label>
+
+          {(unit === 'g' || unit === 'kg') && (
+            <label>
+              Gramos por mililitro <span>(opcional, para líquidos)</span>
+              <NumberInput value={density} onChange={(value: string) => { setDensity(value); setDensityTouched(true); }} decimals />
+              <small>Si lo llenas (agua 1, leche 1,03, aceite 0,92), podrás comprar o contar este insumo en litros, mililitros u onzas líquidas y el sistema lo pasa a gramos solo.</small>
+              {!densityValid && <small className="similar-unit-warning">Escribe un número mayor que 0 (por ejemplo 1,03).</small>}
+            </label>
+          )}
 
           {!item && canSellOnMenu && (
             <div className="inventory-preview">
