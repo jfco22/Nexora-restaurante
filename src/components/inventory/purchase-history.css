@@ -1,0 +1,12 @@
+.purchase-history { display: grid; gap: 12px; }
+.purchase-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.purchase-filters label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.purchase-filters input { min-height: 40px; padding: 0 10px; border: 1px solid var(--line, #d6d6d6); border-radius: 8px; background: var(--surface, #fff); color: inherit; font: inherit; }
+.purchase-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.purchase-summary { margin: 0; font-size: 14px; }
+.purchase-table-wrap { overflow-x: auto; border: 1px solid var(--line, #e3e3e3); border-radius: 10px; }
+.purchase-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.purchase-table th, .purchase-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line, #eee); white-space: nowrap; }
+.purchase-table td:last-child { white-space: normal; min-width: 160px; }
+.purchase-table th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; opacity: 0.7; }
+.purchase-table .num { text-align: right; font-variant-numeric: tabular-nums; }

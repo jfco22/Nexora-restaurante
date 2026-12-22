@@ -32,6 +32,7 @@ import { Download,
   Banknote,
 } from 'lucide-react';
 import { canOpen, canSeeMoneyFigures, cashViewOnly, kitchenViewOnly, type ScreenId } from '@/lib/permissions';
+import { fetchCreditCustomersBasic, type CreditCustomerBasic } from '@/lib/credit';
 import { OPENED_FROM_RECOVERY_LINK, RECOVERY_LINK_PROBLEM, supabase } from '@/lib/supabase';
 import { formatCurrency } from '@/lib/format';
 import { SalonView } from '@/components/salon/SalonView';
@@ -43,6 +44,7 @@ import { LoyaltyCardPage } from '@/components/loyalty/LoyaltyCardPage';
 import { CashierOrders } from '@/components/caja/CashierOrders';
 import { KitchenBoard } from '@/components/cocina/KitchenBoard';
 import '@/components/carta/menu-availability.css';
+import '@/components/carta/order-charge.css';
 import { InventoryView } from '@/components/inventory/InventoryView';
 import { InventoryImportDialog } from '@/components/inventory/InventoryImportDialog';
 import { MenuImportExportDialog } from '@/components/inventory/MenuImportExportDialog';
@@ -131,6 +133,7 @@ function App() {
   const [search, setSearch] = useState('');
   const [kitchenCount, setKitchenCount] = useState('0');
   const [creditPendingCount, setCreditPendingCount] = useState(0);
+  const [chargeCustomers, setChargeCustomers] = useState<CreditCustomerBasic[]>([]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [cashShift, setCashShift] = useState<CashShiftSummary | null>(null);
   const [cashPanelOpen, setCashPanelOpen] = useState(false);
@@ -292,6 +295,13 @@ function App() {
     const timer = window.setInterval(() => { void load(); }, 30000);
     return () => window.clearInterval(timer);
   }, [session, isManagerRole, view]);
+  // Cuentas por cobrar disponibles al armar un pedido en la Carta (solo quien puede cargar cuentas).
+  const canChargeAccounts = Boolean(profile && ['owner', 'manager', 'cashier', 'waiter'].includes(profile.role));
+  useEffect(() => {
+    if (!session || !canChargeAccounts || view !== 'carta') return;
+    void fetchCreditCustomersBasic().then((result) => setChargeCustomers(result.customers));
+  }, [session, canChargeAccounts, view]);
+  const cartChargeOptions: ChargeOptions | undefined = canChargeAccounts ? { customers: chargeCustomers, canCredit: chargeCustomers.length > 0, canPayNow: Boolean(cashShift) } : undefined;
 
   const cartCount = Object.values(cart).reduce((total: number, quantity: number) => total + quantity, 0);
   const cartTotal = Object.entries(cart).reduce((total: number, [key, quantity]: [string, number]) => {
@@ -317,7 +327,8 @@ function App() {
     });
   };
 
-  const submitOrder = async (orderCart: Record<string, number>, guestName: string | null = null, guestPhone: string | null = null): Promise<OrderSubmitResult> => {
+  const submitOrder = async (orderCart: Record<string, number>, guestName: string | null = null, guestPhone: string | null = null, charge: CartCharge = { kind: 'caja' }): Promise<OrderSubmitResult> => {
+    if (charge.kind === 'now' && !cashShift) { const message = 'Abre la caja antes de cobrar. Toca "Caja cerrada" en el menú de la izquierda.'; setOrderMessage(message); return { ok: false, message }; }
     const items = cartItems(orderCart);
     if (items.length === 0) return { ok: false, message: 'Agrega productos antes de continuar.' };
     const requestedTotal = items.reduce((total: number, item: { product_id: string; quantity: number }) => total + (products.find((product: Product) => product.id === item.product_id)?.price ?? 0) * item.quantity, 0);
@@ -330,6 +341,20 @@ function App() {
       return { ok: false, message };
     }
     setCart({});
+    if (charge.kind === 'credit' || charge.kind === 'now') {
+      const createdId = data[0].order_id as string;
+      const { error: chargeError } = charge.kind === 'credit'
+        ? await supabase.rpc('approve_nexora_order_on_credit', { order_id_input: createdId, customer_id_input: charge.customerId, note_input: charge.note || null })
+        : await supabase.rpc('approve_nexora_order_payment', { order_id_input: createdId, method_input: charge.method, reference_input: charge.method === 'bre_b' && charge.reference ? charge.reference : null });
+      if (chargeError) {
+        const reason = /inventario suficiente|ya fue aprobado|caja|permiso|cuenta activa/i.test(chargeError.message) ? chargeError.message : 'No pudimos terminar el cobro.';
+        setOrderMessage(`Pedido #${data[0].order_number} guardado, pero no se pudo cobrar: ${reason} Quedó pendiente en Caja.`);
+      } else {
+        setOrderMessage(`Pedido #${data[0].order_number} guardado y ${charge.kind === 'credit' ? 'cargado a la cuenta' : 'cobrado'}.`);
+      }
+      void loadCatalog();
+      return { ok: true, orderNumber: data[0].order_number };
+    }
     setOrderMessage(`Pedido #${data[0].order_number} guardado correctamente.`);
     void loadCatalog();
     return { ok: true, orderNumber: data[0].order_number };
@@ -475,7 +500,7 @@ function App() {
         {shownView === 'perfil' && <ProfileScreen profile={profile} session={session} onProfileUpdated={setProfile} onSignOut={signOutNow} />}
         <OfflineStatusBar online={online} sales={offlineSales.sales} syncing={offlineSales.syncing} onSync={() => void offlineSales.syncNow()} onDiscard={(clientId: string) => { removeSale(clientId); offlineSales.refresh(); }} />
         {dataError && <div className="data-notice" role="alert">{dataError}</div>}
-        {shownView === 'carta' && <MenuOrders products={products} options={productOptions} cart={cart} cartCount={cartCount} cartTotal={cartTotal} category={category} filteredProducts={filteredProducts} orderMessage={orderMessage} onCategoryChange={setCategory} onSearchChange={setSearch} onUpdateCart={updateCart} onSubmitOrder={() => void submitOrder(cart)} onImportMenu={profile && MANAGING_ROLES.includes(profile.role) ? () => setMenuImportOpen(true) : undefined} onMenuPdf={profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'marketing') ? () => setMenuPdfOpen(true) : undefined} onAddProduct={profile && MANAGING_ROLES.includes(profile.role) ? () => setProductFormOpen(true) : undefined} onEditProduct={profile && MANAGING_ROLES.includes(profile.role) ? (product: Product) => { if (product.category === 'Combos') { setComboToEdit(product.id); setCombosOpen(true); } else setEditingProduct(product); } : undefined} onManageCombos={profile && MANAGING_ROLES.includes(profile.role) ? () => { setComboToEdit(null); setCombosOpen(true); } : undefined} offlineSale={!online ? submitOfflineSale : undefined} />}
+        {shownView === 'carta' && <MenuOrders products={products} options={productOptions} cart={cart} cartCount={cartCount} cartTotal={cartTotal} category={category} filteredProducts={filteredProducts} orderMessage={orderMessage} onCategoryChange={setCategory} onSearchChange={setSearch} onUpdateCart={updateCart} onSubmitOrder={(charge?: CartCharge) => void submitOrder(cart, null, null, charge)} chargeOptions={cartChargeOptions} onImportMenu={profile && MANAGING_ROLES.includes(profile.role) ? () => setMenuImportOpen(true) : undefined} onMenuPdf={profile && (MANAGING_ROLES.includes(profile.role) || profile.role === 'marketing') ? () => setMenuPdfOpen(true) : undefined} onAddProduct={profile && MANAGING_ROLES.includes(profile.role) ? () => setProductFormOpen(true) : undefined} onEditProduct={profile && MANAGING_ROLES.includes(profile.role) ? (product: Product) => { if (product.category === 'Combos') { setComboToEdit(product.id); setCombosOpen(true); } else setEditingProduct(product); } : undefined} onManageCombos={profile && MANAGING_ROLES.includes(profile.role) ? () => { setComboToEdit(null); setCombosOpen(true); } : undefined} offlineSale={!online ? submitOfflineSale : undefined} />}
       </main>
     </div>
   );
@@ -555,9 +580,24 @@ function QuickCard({ icon, label, value, action, onClick }: { icon: React.ReactN
   return <article className="quick-card"><div className="quick-card-top"><span>{icon}</span><ShoppingBag size={15} /></div><p>{label}</p><strong>{value}</strong><button className="text-button" type="button" onClick={onClick}>{action} <ArrowUpRight size={14} /></button></article>;
 }
 
-type MenuOrdersProps = { products: Product[]; options: ProductOptionMap; cart: Record<string, number>; cartCount: number; cartTotal: number; category: string; filteredProducts: Product[]; orderMessage: string | null; onCategoryChange: (category: string) => void; onSearchChange: (value: string) => void; onUpdateCart: (productId: string, change: number) => void; onSubmitOrder: () => void; onImportMenu?: () => void; onManageCombos?: () => void; onAddProduct?: () => void; onEditProduct?: (product: Product) => void; onMenuPdf?: () => void; offlineSale?: (method: OfflineMethod) => void };
+type CartCharge = { kind: 'caja' } | { kind: 'credit'; customerId: string; note: string } | { kind: 'now'; method: 'cash' | 'card' | 'bre_b'; reference: string };
+type ChargeOptions = { customers: CreditCustomerBasic[]; canCredit: boolean; canPayNow: boolean };
+type MenuOrdersProps = { products: Product[]; options: ProductOptionMap; cart: Record<string, number>; cartCount: number; cartTotal: number; category: string; filteredProducts: Product[]; orderMessage: string | null; onCategoryChange: (category: string) => void; onSearchChange: (value: string) => void; onUpdateCart: (productId: string, change: number) => void; onSubmitOrder: (charge?: CartCharge) => void; chargeOptions?: ChargeOptions; onImportMenu?: () => void; onManageCombos?: () => void; onAddProduct?: () => void; onEditProduct?: (product: Product) => void; onMenuPdf?: () => void; offlineSale?: (method: OfflineMethod) => void };
 
-function MenuOrders({ products, options, cart, cartCount, cartTotal, category, filteredProducts, orderMessage, onCategoryChange, onSearchChange, onUpdateCart, onSubmitOrder, onImportMenu, onManageCombos, onAddProduct, onEditProduct, onMenuPdf, offlineSale }: MenuOrdersProps) {
+function MenuOrders({ products, options, cart, cartCount, cartTotal, category, filteredProducts, orderMessage, onCategoryChange, onSearchChange, onUpdateCart, onSubmitOrder, chargeOptions, onImportMenu, onManageCombos, onAddProduct, onEditProduct, onMenuPdf, offlineSale }: MenuOrdersProps) {
+  const [chargeKind, setChargeKind] = useState<'caja' | 'credit' | 'now'>('caja');
+  const [creditCustomerId, setCreditCustomerId] = useState('');
+  const [creditNote, setCreditNote] = useState('');
+  const [payMethod, setPayMethod] = useState<'cash' | 'card' | 'bre_b'>('cash');
+  const [payReference, setPayReference] = useState('');
+  const [chargeError, setChargeError] = useState<string | null>(null);
+  const submitWithCharge = (): void => {
+    if (!chargeOptions || chargeKind === 'caja') { onSubmitOrder(); return; }
+    if (chargeKind === 'credit') {
+      if (!creditCustomerId) { setChargeError('Escoge la cuenta a la que se carga este pedido.'); return; }
+      setChargeError(null); onSubmitOrder({ kind: 'credit', customerId: creditCustomerId, note: creditNote.trim() });
+    } else { setChargeError(null); onSubmitOrder({ kind: 'now', method: payMethod, reference: payReference.trim() }); }
+  };
   const [picking, setPicking] = useState<Product | null>(null);
   const updateProduct = (productId: string, change: number): void => {
     if (change > 0 && options[productId]) {
@@ -572,7 +612,7 @@ function MenuOrders({ products, options, cart, cartCount, cartTotal, category, f
     }
     onUpdateCart(productId, change);
   };
-  return <div className="page-wrap">{picking && options[picking.id] && <OptionPickerDialog productName={picking.name} option={options[picking.id]} onClose={() => setPicking(null)} onConfirm={(choiceIds: string[]) => { onUpdateCart(cartKey(picking.id, choiceIds), 1); setPicking(null); }} />}<div className="page-heading"><div><p className="eyebrow">Catálogo · Operación</p><h1>Carta y pedidos</h1><p className="muted">Elige productos visualmente y arma una nueva cuenta.</p></div><div className="page-heading-actions">{onMenuPdf && <button className="outline-button" type="button" onClick={onMenuPdf}><Download size={16} /> Menú en PDF</button>}{onAddProduct && <button className="outline-button" type="button" onClick={onAddProduct}><Plus size={16} /> Nuevo producto</button>}{onManageCombos && <button className="outline-button" type="button" onClick={onManageCombos}><Layers size={16} /> Combos</button>}{onImportMenu && <button className="outline-button" type="button" onClick={onImportMenu}><Upload size={16} /> Importar o gestionar menú</button>}<div className="order-summary"><ShoppingBag size={18} /><strong>{cartCount}</strong><span>{formatCurrency(cartTotal)}</span></div></div></div><div className="menu-toolbar"><div className="category-tabs">{['Todos', ...Array.from(new Set(products.map((product: Product) => product.category)))].map((item: string) => <button key={item} className={category === item ? 'selected' : ''} onClick={() => onCategoryChange(item)} type="button">{item}</button>)}</div><label className="search-field"><Search size={16} /><input aria-label="Buscar en la carta" onChange={(event: React.ChangeEvent<HTMLInputElement>) => onSearchChange(event.target.value)} placeholder="Buscar producto" /></label></div><div className="menu-layout"><section className="product-grid">{products.length === 0 && <p className="muted">La carta no tiene productos activos todavía. Si ya importaste el menú, recarga la página; si sigue vacía, revisa la tabla de productos en la base de datos.</p>}{filteredProducts.map((product: Product) => <ProductCard key={product.id} product={product} quantity={cartQuantityOfProduct(cart, product.id)} onUpdate={updateProduct} onEdit={onEditProduct} />)}</section><aside className="order-card"><div className="order-card-heading"><div><p className="eyebrow">Nueva cuenta</p><h2>Pedido actual</h2></div><button className="icon-button" type="button" aria-label="Cerrar pedido"><X size={17} /></button></div>{cartCount === 0 ? <div className="empty-order"><ShoppingBag size={28} /><strong>Tu pedido está vacío</strong><span>Agrega productos de la carta para comenzar.</span></div> : <><div className="order-lines">{Object.entries(cart).map(([key, quantity]: [string, number]) => { const { productId, choiceIds } = parseCartKey(key); const product = products.find((item: Product) => item.id === productId); if (!product) return null; const detail = choiceNames(options[productId], choiceIds); return <div className="order-line" key={key}><div><strong>{product.name}</strong>{detail && <span>{detail}</span>}<span>{formatCurrency(product.price)} c/u</span></div><div className="quantity-control"><button onClick={() => onUpdateCart(key, -1)} type="button"><Minus size={13} /></button><b>{quantity}</b><button onClick={() => onUpdateCart(key, 1)} type="button"><Plus size={13} /></button></div></div>; })}</div><div className="order-total"><span>Total</span><strong>{formatCurrency(cartTotal)}</strong></div>{offlineSale ? <div className="offline-sale-actions"><button className="primary-button full-width" onClick={() => offlineSale('cash')} type="button">Cobrar en efectivo (sin internet)</button><button className="outline-button full-width" onClick={() => offlineSale('card')} type="button">Cobrar con tarjeta (sin internet)</button><small>Sin internet la venta se guarda en este equipo y sube sola después. Bre-B necesita internet para confirmar la referencia.</small></div> : <button className="primary-button full-width" onClick={() => void onSubmitOrder()} type="button">Continuar pedido <ArrowUpRight size={16} /></button>}{orderMessage && <p className="order-message" role="status">{orderMessage}</p>}</>}</aside></div></div>;
+  return <div className="page-wrap">{picking && options[picking.id] && <OptionPickerDialog productName={picking.name} option={options[picking.id]} onClose={() => setPicking(null)} onConfirm={(choiceIds: string[]) => { onUpdateCart(cartKey(picking.id, choiceIds), 1); setPicking(null); }} />}<div className="page-heading"><div><p className="eyebrow">Catálogo · Operación</p><h1>Carta y pedidos</h1><p className="muted">Elige productos visualmente y arma una nueva cuenta.</p></div><div className="page-heading-actions">{onMenuPdf && <button className="outline-button" type="button" onClick={onMenuPdf}><Download size={16} /> Menú en PDF</button>}{onAddProduct && <button className="outline-button" type="button" onClick={onAddProduct}><Plus size={16} /> Nuevo producto</button>}{onManageCombos && <button className="outline-button" type="button" onClick={onManageCombos}><Layers size={16} /> Combos</button>}{onImportMenu && <button className="outline-button" type="button" onClick={onImportMenu}><Upload size={16} /> Importar o gestionar menú</button>}<div className="order-summary"><ShoppingBag size={18} /><strong>{cartCount}</strong><span>{formatCurrency(cartTotal)}</span></div></div></div><div className="menu-toolbar"><div className="category-tabs">{['Todos', ...Array.from(new Set(products.map((product: Product) => product.category)))].map((item: string) => <button key={item} className={category === item ? 'selected' : ''} onClick={() => onCategoryChange(item)} type="button">{item}</button>)}</div><label className="search-field"><Search size={16} /><input aria-label="Buscar en la carta" onChange={(event: React.ChangeEvent<HTMLInputElement>) => onSearchChange(event.target.value)} placeholder="Buscar producto" /></label></div><div className="menu-layout"><section className="product-grid">{products.length === 0 && <p className="muted">La carta no tiene productos activos todavía. Si ya importaste el menú, recarga la página; si sigue vacía, revisa la tabla de productos en la base de datos.</p>}{filteredProducts.map((product: Product) => <ProductCard key={product.id} product={product} quantity={cartQuantityOfProduct(cart, product.id)} onUpdate={updateProduct} onEdit={onEditProduct} />)}</section><aside className="order-card"><div className="order-card-heading"><div><p className="eyebrow">Nueva cuenta</p><h2>Pedido actual</h2></div><button className="icon-button" type="button" aria-label="Cerrar pedido"><X size={17} /></button></div>{cartCount === 0 ? <div className="empty-order"><ShoppingBag size={28} /><strong>Tu pedido está vacío</strong><span>Agrega productos de la carta para comenzar.</span></div> : <><div className="order-lines">{Object.entries(cart).map(([key, quantity]: [string, number]) => { const { productId, choiceIds } = parseCartKey(key); const product = products.find((item: Product) => item.id === productId); if (!product) return null; const detail = choiceNames(options[productId], choiceIds); return <div className="order-line" key={key}><div><strong>{product.name}</strong>{detail && <span>{detail}</span>}<span>{formatCurrency(product.price)} c/u</span></div><div className="quantity-control"><button onClick={() => onUpdateCart(key, -1)} type="button"><Minus size={13} /></button><b>{quantity}</b><button onClick={() => onUpdateCart(key, 1)} type="button"><Plus size={13} /></button></div></div>; })}</div><div className="order-total"><span>Total</span><strong>{formatCurrency(cartTotal)}</strong></div>{offlineSale ? <div className="offline-sale-actions"><button className="primary-button full-width" onClick={() => offlineSale('cash')} type="button">Cobrar en efectivo (sin internet)</button><button className="outline-button full-width" onClick={() => offlineSale('card')} type="button">Cobrar con tarjeta (sin internet)</button><small>Sin internet la venta se guarda en este equipo y sube sola después. Bre-B necesita internet para confirmar la referencia.</small></div> : <>{chargeOptions && <div className="order-charge"><label>¿Cómo se cobra?<select value={chargeKind} onChange={(event: React.ChangeEvent<HTMLSelectElement>) => { setChargeKind(event.target.value as 'caja' | 'credit' | 'now'); setChargeError(null); }}><option value="caja">Pasa a Caja (se cobra allá)</option>{chargeOptions.canPayNow && <option value="now">Cobrar ahora</option>}{chargeOptions.canCredit && <option value="credit">A cuenta por cobrar (cliente, socio o propietario)</option>}</select></label>{chargeKind === 'now' && <><label>Forma de pago<select value={payMethod} onChange={(event: React.ChangeEvent<HTMLSelectElement>) => setPayMethod(event.target.value as 'cash' | 'card' | 'bre_b')}><option value="cash">Efectivo</option><option value="card">Tarjeta</option><option value="bre_b">Bre-B</option></select></label>{payMethod === 'bre_b' && <label>Referencia Bre-B<input value={payReference} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPayReference(event.target.value)} placeholder="Número de referencia" /></label>}</>}{chargeKind === 'credit' && <><label>Cuenta<select value={creditCustomerId} onChange={(event: React.ChangeEvent<HTMLSelectElement>) => setCreditCustomerId(event.target.value)}><option value="">Escoge la cuenta</option>{chargeOptions.customers.map((c: CreditCustomerBasic) => <option key={c.customer_id} value={c.customer_id}>{c.name}</option>)}</select></label><label>Nota <span>(opcional)</span><input value={creditNote} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setCreditNote(event.target.value)} placeholder="Ej: consumo de la familia" /></label><small>Se envía a cocina y queda cargado a esa cuenta. Si no eres propietario o gerente, un propietario lo autoriza en Cuentas por cobrar.</small></>}{chargeError && <p className="order-charge-error" role="alert">{chargeError}</p>}</div>}<button className="primary-button full-width" onClick={submitWithCharge} type="button">{!chargeOptions || chargeKind === 'caja' ? 'Continuar pedido' : chargeKind === 'credit' ? 'Enviar y cargar a la cuenta' : 'Enviar y cobrar'} <ArrowUpRight size={16} /></button></>}{orderMessage && <p className="order-message" role="status">{orderMessage}</p>}</>}</aside></div></div>;
 }
 
 function ProductCard({ product, quantity, onUpdate, onEdit }: { product: Product; quantity: number; onUpdate: (productId: string, change: number) => void; onEdit?: (product: Product) => void }) {
