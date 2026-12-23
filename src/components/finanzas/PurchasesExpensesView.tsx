@@ -3,6 +3,8 @@ import { Plus } from 'lucide-react';
 import '@/components/equipo/team.css';
 import '@/components/finanzas/finance.css';
 import { FormProblem } from '@/components/FormProblem';
+import { CategoryFields } from '@/components/inventory/CategoryFields';
+import { fetchAccountingCategories, type AccountingCategory } from '@/lib/accounting';
 import { NumberInput } from '@/components/NumberInput';
 import { formatCurrency } from '@/lib/format';
 import { wholeAmountProblem } from '@/lib/formProblems';
@@ -16,6 +18,7 @@ import { shiftDate, startOfMonth, startOfWeek, todayBogota } from '@/lib/workTim
 type RangeKey = 'hoy' | 'semana' | 'mes' | 'rango';
 type Tab = 'gastos' | 'compras';
 
+const shortDay = (iso: string): string => new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Bogota' });
 const shortDateTime = (iso: string): string => new Date(iso).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' });
 
 /** Compras de insumos (vienen del inventario) y gastos del restaurante. Solo propietario y gerente. */
@@ -31,6 +34,9 @@ export function PurchasesExpensesView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [voiding, setVoiding] = useState<ExpenseRecord | null>(null);
+  const [accounting, setAccounting] = useState<AccountingCategory[]>([]);
+  useEffect(() => { void fetchAccountingCategories().then(setAccounting); }, []);
+  const categoryLabel = (code: number | null | undefined): string => (code ? accounting.find((c: AccountingCategory) => c.code === code)?.name ?? `Categoría ${code}` : '—');
 
   const { from, to } = useMemo((): { from: string; to: string } => {
     if (range === 'hoy') return { from: today, to: today };
@@ -124,14 +130,15 @@ export function PurchasesExpensesView() {
             <h2>Gastos del período</h2>
             {!loading && expenses.length === 0 && <p className="muted">No hay gastos en estas fechas.</p>}
             {expenses.length > 0 && (
-              <div style={{ overflowX: 'auto' }}>
+              <div className="fin-scroll">
                 <table className="fin-table">
-                  <thead><tr><th>Fecha</th><th>Categoría</th><th>Detalle</th><th>Pago</th><th className="num">Valor</th><th></th></tr></thead>
+                  <thead><tr><th>Fecha del gasto</th><th>Fecha de registro</th><th>Categoría</th><th>Detalle</th><th>Pago</th><th className="num">Valor</th><th></th></tr></thead>
                   <tbody>
                     {expenses.map((row: ExpenseRecord) => (
                       <tr key={row.id} className={row.voided_at ? 'voided' : ''}>
                         <td>{longDay(row.spent_on)}</td>
-                        <td>{expenseCategories[row.category]}</td>
+                        <td>{shortDateTime(row.created_at)}</td>
+                        <td>{expenseCategories[row.category]}{row.accounting_category_code ? <><br /><small className="muted">{categoryLabel(row.accounting_category_code)}</small></> : null}</td>
                         <td>{row.description}{row.supplier ? ` · ${row.supplier}` : ''}{row.voided_at ? ` (anulado: ${row.void_reason ?? ''})` : ''}<br /><small className="muted">Registró {row.created_by_name}</small></td>
                         <td>{expenseMethodLabels[row.method]}</td>
                         <td className="num">{formatCurrency(row.amount_cop)}</td>
@@ -152,14 +159,16 @@ export function PurchasesExpensesView() {
           <p className="fin-note">Estas compras salen del Inventario: cuando registras una compra de un insumo (con su costo) queda aquí. Para registrar una nueva, ve a Inventario, toca el insumo y usa "Registrar movimiento".</p>
           {!loading && purchases.length === 0 && <p className="muted">No hay compras de insumos en estas fechas.</p>}
           {purchases.length > 0 && (
-            <div style={{ overflowX: 'auto' }}>
+            <div className="fin-scroll">
               <table className="fin-table">
-                <thead><tr><th>Fecha</th><th>Insumo</th><th className="num">Cantidad</th><th className="num">Costo unitario</th><th className="num">Total</th><th>Registró</th></tr></thead>
+                <thead><tr><th>Fecha de compra</th><th>Fecha de registro</th><th>Insumo</th><th>Categoría</th><th className="num">Cantidad</th><th className="num">Costo unitario</th><th className="num">Total</th><th>Registró</th></tr></thead>
                 <tbody>
                   {purchases.map((row: PurchaseRecord) => (
                     <tr key={row.id}>
-                      <td>{shortDateTime(row.created_at)}</td>
+                      <td>{shortDay(row.created_at)}</td>
+                      <td>{row.registered_at ? shortDateTime(row.registered_at) : '—'}</td>
                       <td>{row.item_name}{row.note ? <><br /><small className="muted">{row.note}</small></> : null}</td>
+                      <td>{categoryLabel(row.accounting_category_code)}</td>
                       <td className="num">{formatQuantity(Number(row.quantity), row.unit as InventoryUnit)}</td>
                       <td className="num">{row.unit_cost_cop === null ? '—' : formatCurrency(Number(row.unit_cost_cop))}</td>
                       <td className="num">{formatCurrency(Number(row.total_cop))}</td>
@@ -186,6 +195,7 @@ function ExpenseForm({ onSaved }: { onSaved: () => Promise<void> }) {
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<ExpenseMethod>('efectivo');
   const [supplier, setSupplier] = useState('');
+  const [accountingCode, setAccountingCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -198,10 +208,10 @@ function ExpenseForm({ onSaved }: { onSaved: () => Promise<void> }) {
     if (problem || busy) return;
     setBusy(true);
     setError(null);
-    const failure = await createExpense({ spentOn, category, description: description.trim(), amount: Number(amount), method, supplier: supplier.trim() });
+    const failure = await createExpense({ spentOn, category, description: description.trim(), amount: Number(amount), method, supplier: supplier.trim(), accountingCategory: accountingCode === '' ? null : Number(accountingCode) });
     setBusy(false);
     if (failure) { setError(failure); return; }
-    setDescription(''); setAmount(''); setSupplier('');
+    setDescription(''); setAmount(''); setSupplier(''); setAccountingCode('');
     await onSaved();
   };
 
@@ -223,6 +233,7 @@ function ExpenseForm({ onSaved }: { onSaved: () => Promise<void> }) {
               {(Object.keys(expenseMethodLabels) as ExpenseMethod[]).map((key: ExpenseMethod) => <option key={key} value={key}>{expenseMethodLabels[key]}</option>)}
             </select>
           </label>
+          <CategoryFields code={accountingCode} onCodeChange={setAccountingCode} label="Categoría contable (opcional)" />
           <label>Proveedor (opcional)<input value={supplier} maxLength={120} placeholder="Ej. EPM" onChange={(event: React.ChangeEvent<HTMLInputElement>) => setSupplier(event.target.value)} /></label>
         </div>
         <div style={{ marginTop: 12 }}><FormProblem message={problem} /></div>

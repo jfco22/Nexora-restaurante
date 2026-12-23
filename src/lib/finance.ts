@@ -22,6 +22,8 @@ export type SaleRecord = {
 export type PurchaseRecord = {
   id: string; created_at: string; item_name: string; unit: string; quantity: number;
   unit_cost_cop: number | null; total_cop: number; note: string | null; created_by_name: string;
+  /** Cuándo se digitó la compra (created_at es la fecha de la compra). Llega con el SQL 186. */
+  registered_at?: string | null; accounting_category_code?: number | null;
 };
 
 export const expenseCategories = {
@@ -43,6 +45,7 @@ export type ExpenseMethod = keyof typeof expenseMethodLabels;
 export type ExpenseRecord = {
   id: string; spent_on: string; category: ExpenseCategory; description: string; supplier: string | null; amount_cop: number;
   method: ExpenseMethod; created_at: string; created_by_name: string; voided_at: string | null; void_reason: string | null;
+  accounting_category_code?: number | null;
 };
 
 export type ReportSummary = {
@@ -76,10 +79,11 @@ export async function changeSaleDate(paymentId: string, localDateTime: string, r
   return /PGRST202|Could not find the function/i.test(error.message) ? 'Falta aplicar una actualización de la base de datos (archivo 43).' : userFacingError(error);
 }
 
-export async function createExpense(input: { spentOn: string; category: ExpenseCategory; description: string; amount: number; method: ExpenseMethod; supplier: string }): Promise<string | null> {
+export async function createExpense(input: { spentOn: string; category: ExpenseCategory; description: string; amount: number; method: ExpenseMethod; supplier: string; accountingCategory?: number | null }): Promise<string | null> {
   const { error } = await supabase.rpc('create_nexora_expense', {
     spent_on_input: input.spentOn, category_input: input.category, description_input: input.description,
     amount_input: input.amount, method_input: input.method, supplier_input: input.supplier || null,
+    ...(input.accountingCategory ? { accounting_category_input: input.accountingCategory } : {}),
   });
   return error ? userFacingError(error) : null;
 }

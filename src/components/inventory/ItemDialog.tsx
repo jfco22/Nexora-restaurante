@@ -5,6 +5,8 @@ import { supabase } from '@/lib/supabase';
 import { AlertTriangle, Archive, ArchiveRestore, X } from 'lucide-react';
 import '@/components/salon/account.css';
 import '@/components/inventory/inventory-import.css';
+import { CategoryFields } from '@/components/inventory/CategoryFields';
+import { setItemCategoryByName } from '@/lib/accounting';
 import { findSimilarNames, normalizeKey, type KnownItem, type SimilarHit } from '@/lib/similarItems';
 import {
   createInventoryItemOnMenu,
@@ -39,6 +41,8 @@ export function ItemDialog({ item, knownItems = [], canSellOnMenu = false, onSav
   const [densityTouched, setDensityTouched] = useState(false);
   const parsedDensity = density.trim() === '' ? null : Number(density.trim().replace(',', '.'));
   const densityValid = parsedDensity === null || (Number.isFinite(parsedDensity) && parsedDensity > 0 && parsedDensity <= 5);
+  const [categoryCode, setCategoryCode] = useState(item?.accounting_category_code ? String(item.accounting_category_code) : '');
+  const [charges, setCharges] = useState(item?.charges_to_product ?? false);
   const [onMenu, setOnMenu] = useState(false);
   const [menuCategory, setMenuCategory] = useState('');
   const [menuPrice, setMenuPrice] = useState('');
@@ -118,10 +122,13 @@ export function ItemDialog({ item, knownItems = [], canSellOnMenu = false, onSav
     setSimilar(null);
     setBusy(true);
     const sendsDensity = (unit === 'g' || unit === 'kg') && (densityTouched || item?.density_g_per_ml !== undefined);
-    const itemInput = { name, unit, storage_location: location, min_stock: parsedMin, ...(sendsDensity ? { density_g_per_ml: parsedDensity } : {}) };
+    const categoryInput = categoryCode === '' && !item?.accounting_category_code ? {} : { accounting_category_code: categoryCode === '' ? null : Number(categoryCode), charges_to_product: categoryCode === '' ? null : charges };
+    const itemInput = { name, unit, storage_location: location, min_stock: parsedMin, ...(sendsDensity ? { density_g_per_ml: parsedDensity } : {}), ...categoryInput };
     const failure = !item && onMenu
       ? await createInventoryItemOnMenu(itemInput, { category: menuCategory, price: Number(menuPrice), quantityPerSale: Number(menuQuantity) })
       : await saveInventoryItem(item?.id ?? null, itemInput);
+    // El insumo que se crea junto con su producto de la carta se crea por otra vía: la categoría se pone justo después.
+    if (!failure && !item && onMenu && categoryCode !== '') await setItemCategoryByName(name, Number(categoryCode), charges);
     if (failure) {
       setError(failure);
       setBusy(false);
@@ -166,6 +173,8 @@ export function ItemDialog({ item, knownItems = [], canSellOnMenu = false, onSav
             Stock mínimo para alertar
             <NumberInput value={minStock} onChange={setMinStock} decimals />
           </label>
+
+          <CategoryFields code={categoryCode} onCodeChange={setCategoryCode} charges={charges} onChargesChange={setCharges} />
 
           {(unit === 'g' || unit === 'kg') && (
             <label>

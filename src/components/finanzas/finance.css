@@ -38,3 +38,6 @@
 .sale-edit { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding: 12px; border-radius: 12px; background: #f3f6f3; }
 .sale-edit label { display: flex; flex-direction: column; gap: 6px; font-size: .76rem; font-weight: 600; color: #4e5b52; }
 .sale-edit input { padding: 10px 12px; border: 1px solid #d9e0da; border-radius: 10px; font: inherit; font-weight: 400; background: #fff; }
+.fin-scroll { max-height: 62vh; overflow: auto; border: 1px solid #e3e8e4; border-radius: 10px; }
+.fin-scroll .fin-table { margin: 0; }
+.fin-scroll thead th { position: sticky; top: 0; z-index: 1; background: #f6f8f6; box-shadow: 0 1px 0 #e3e8e4; }

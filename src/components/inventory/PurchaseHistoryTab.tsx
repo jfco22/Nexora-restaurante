@@ -11,12 +11,13 @@ type PurchaseRow = {
   unit_cost_cop: number | null;
   note: string | null;
   created_at: string;
+  registered_at?: string | null;
   nexora_inventory_items: ItemRef | ItemRef[] | null;
 };
 type ItemRef = { name: string; unit: InventoryUnit; accounting_category_code?: number | null; charges_to_product?: boolean | null };
 type SortKey = 'day' | 'itemName' | 'quantity' | 'unitCost' | 'total' | 'category';
 
-type Purchase = { id: string; itemName: string; unit: InventoryUnit; quantity: number; unitCost: number; total: number; note: string; day: string; createdAt: string; imported: boolean; categoryCode: number | null; charges: boolean | null };
+type Purchase = { id: string; itemName: string; unit: InventoryUnit; quantity: number; unitCost: number; total: number; note: string; day: string; createdAt: string; imported: boolean; categoryCode: number | null; charges: boolean | null; registeredAt: string | null };
 
 const bogotaDay = (iso: string): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
 const dayLabel = (day: string): string => { const [y, m, d] = day.split('-'); return `${d}/${m}/${y}`; };
@@ -44,8 +45,9 @@ export function PurchaseHistoryTab() {
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
     const query = (columns: string) => supabase.from('nexora_inventory_movements').select(columns).eq('kind', 'purchase').order('created_at', { ascending: false }).limit(3000);
-    let result = await query('id, quantity, unit_cost_cop, note, created_at, nexora_inventory_items(name, unit, accounting_category_code, charges_to_product)');
-    // Si todavia no existen las columnas de categoria, se carga igual sin ellas.
+    let result = await query('id, quantity, unit_cost_cop, note, created_at, registered_at, nexora_inventory_items(name, unit, accounting_category_code, charges_to_product)');
+    // Si todavia no se corrio el 186 (fecha de registro) se carga igual sin ella; y sin categoria si falta el 184.
+    if (result.error) result = await query('id, quantity, unit_cost_cop, note, created_at, nexora_inventory_items(name, unit, accounting_category_code, charges_to_product)');
     if (result.error) result = await query('id, quantity, unit_cost_cop, note, created_at, nexora_inventory_items(name, unit)');
     const { data, error } = result;
     const cats = await supabase.from('nexora_accounting_categories').select('code, name').order('sort_order');
@@ -56,7 +58,7 @@ export function PurchaseHistoryTab() {
       const quantity = Number(row.quantity);
       const unitCost = Number(row.unit_cost_cop ?? 0);
       const note = row.note ?? '';
-      return { id: row.id, itemName: item?.name ?? 'Insumo eliminado', unit: item?.unit ?? 'unidad', quantity, unitCost, total: Math.round(quantity * unitCost), note, day: bogotaDay(row.created_at), createdAt: row.created_at, imported: isImportNote(note), categoryCode: item?.accounting_category_code ?? null, charges: item?.charges_to_product ?? null };
+      return { id: row.id, itemName: item?.name ?? 'Insumo eliminado', unit: item?.unit ?? 'unidad', quantity, unitCost, total: Math.round(quantity * unitCost), note, day: bogotaDay(row.created_at), createdAt: row.created_at, imported: isImportNote(note), categoryCode: item?.accounting_category_code ?? null, charges: item?.charges_to_product ?? null, registeredAt: row.registered_at ?? null };
     });
     setRows(list);
     setLoadError(null);
@@ -148,10 +150,11 @@ export function PurchaseHistoryTab() {
         <>
           <p className="purchase-summary"><strong>{visible.length}</strong> {visible.length === 1 ? 'compra' : 'compras'} · Total <strong>{formatCurrency(totalSpent)}</strong></p>
           {visible.length === 0 ? <p className="muted">No hay compras con esos filtros.</p> : (
-            <div className="purchase-table-wrap">
+            <div className="purchase-table-wrap purchase-history-scroll">
               <table className="purchase-table">
                 <thead><tr>
-                  <th><button type="button" className="th-sort" onClick={() => toggleSort('day')}>Fecha{arrow('day')}</button></th>
+                  <th><button type="button" className="th-sort" onClick={() => toggleSort('day')}>Fecha de compra{arrow('day')}</button></th>
+                  <th>Fecha de registro</th>
                   <th><button type="button" className="th-sort" onClick={() => toggleSort('itemName')}>Insumo{arrow('itemName')}</button></th>
                   {categories.length > 0 && <th><button type="button" className="th-sort" onClick={() => toggleSort('category')}>Categoría{arrow('category')}</button></th>}
                   <th className="num"><button type="button" className="th-sort" onClick={() => toggleSort('quantity')}>Cantidad{arrow('quantity')}</button></th>
@@ -162,6 +165,7 @@ export function PurchaseHistoryTab() {
                   {sorted.map((row: Purchase) => (
                     <tr key={row.id}>
                       <td>{dayLabel(row.day)}</td>
+                      <td>{row.registeredAt ? new Date(row.registeredAt).toLocaleString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' }) : '—'}</td>
                       <td>{row.itemName}</td>
                       {categories.length > 0 && <td>{categoryName(row.categoryCode)}</td>}
                       <td className="num">{formatQuantity(row.quantity, row.unit)}</td>

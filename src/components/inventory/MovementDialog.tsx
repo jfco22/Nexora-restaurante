@@ -15,6 +15,8 @@ import { FormProblem } from '@/components/FormProblem';
 import { parseDecimalText } from '@/lib/formProblems';
 
 import { buyUnitsForItem, type BuyUnit } from '@/lib/units';
+import { CategoryFields } from '@/components/inventory/CategoryFields';
+import { setItemCategory } from '@/lib/accounting';
 const round4 = (value: number): number => Math.round(value * 10000) / 10000;
 /** Fecha de hoy en Colombia como AAAA-MM-DD (para el selector de fecha de la compra). */
 const todayInBogota = (): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -45,6 +47,8 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
   const [note, setNote] = useState('');
   const today = todayInBogota();
   const [purchaseDate, setPurchaseDate] = useState(today);
+  const [categoryCode, setCategoryCode] = useState(item.accounting_category_code ? String(item.accounting_category_code) : '');
+  const [charges, setCharges] = useState(item.charges_to_product ?? false);
   const buyUnits = buyUnitsForItem(item);
   const [buyUnitId, setBuyUnitId] = useState(buyUnits[0]?.id ?? '');
   const [kilos, setKilos] = useState('');
@@ -122,6 +126,10 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
       setBusy(false);
       return;
     }
+    // Si cambió la categoría contable del insumo en este formulario, se guarda en el insumo.
+    if (kind === 'purchase' && categoryCode !== (item.accounting_category_code ? String(item.accounting_category_code) : '')) {
+      await setItemCategory(item.id, categoryCode === '' ? null : Number(categoryCode), categoryCode === '' ? null : charges);
+    }
     await onRegistered();
   };
 
@@ -198,6 +206,8 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
             )}
           </div>
           )}
+
+          {kind === 'purchase' && <CategoryFields code={categoryCode} onCodeChange={setCategoryCode} charges={charges} onChargesChange={setCharges} label="Categoría contable de este insumo" />}
 
           {kind === 'purchase' && (
             <label>
