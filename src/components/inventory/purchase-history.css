@@ -10,3 +10,5 @@
 .purchase-table td:last-child { white-space: normal; min-width: 160px; }
 .purchase-table th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; opacity: 0.7; }
 .purchase-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.purchase-filters select { min-height: 40px; padding: 0 10px; border: 1px solid var(--line, #d6d6d6); border-radius: 8px; background: var(--surface, #fff); color: inherit; font: inherit; }
+.th-sort { background: none; border: 0; padding: 0; font: inherit; text-transform: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; opacity: 1; }
