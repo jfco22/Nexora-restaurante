@@ -8,6 +8,8 @@ import { CreditChargeDialog } from '@/components/salon/CreditChargeDialog';
 import { cancelCreditRequest, fetchCreditCustomersBasic, requestCreditCharge, type CreditCustomerBasic } from '@/lib/credit';
 import { formatCurrency } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
+import { CouponField } from '@/components/coupons/CouponField';
+import { applyCoupon, removeCoupon } from '@/lib/coupons';
 import { fetchOpenTableAccount, paymentMethodLabels, userFacingError, type AccountPayment, type TableAccount } from '@/lib/tableAccount';
 
 const accountStatusLabels: Record<string, string> = {
@@ -86,6 +88,26 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged, canC
   const onCredit = account?.credit_status === 'approved';
   const creditPending = account?.credit_status === 'pending';
   const canClose = !!account && account.status === 'completed' && (balance === 0 || onCredit) && !hasPending && !creditPending;
+  const hasCoupon = !!account && account.coupon_code !== null;
+  const canEditCoupon = !!account && account.lines.length > 0 && account.payments.length === 0 && account.credit_status === null;
+  const applyAccountCoupon = async (code: string): Promise<string | null> => {
+    if (!account) return 'La cuenta ya no está disponible.';
+    const result = await applyCoupon(account.id, code);
+    if (result.error) return result.error;
+    setMessage('Cupón aplicado.');
+    onChanged();
+    await loadAccount();
+    return null;
+  };
+  const removeAccountCoupon = async (): Promise<string | null> => {
+    if (!account) return 'La cuenta ya no está disponible.';
+    const failure = await removeCoupon(account.id);
+    if (failure) return failure;
+    setMessage('Cupón quitado.');
+    onChanged();
+    await loadAccount();
+    return null;
+  };
   const canOfferCredit = canChargeToCustomer && !!account && !isDraft && account.lines.length > 0 && account.payments.length === 0 && account.credit_status === null;
 
   const addItems = (items: { product_id: string; quantity: number; choices?: string[] }[]): Promise<string | null> => {
@@ -224,7 +246,21 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged, canC
                 )}
               </section>
 
+              {account.lines.length > 0 && (hasCoupon || canEditCoupon) && (
+                <section className="account-section">
+                  <CouponField
+                    applied={hasCoupon ? { code: account.coupon_code ?? '', discount: account.discount_cop } : null}
+                    disabled={!canEditCoupon}
+                    disabledReason="El cupón se aplica antes de registrar pagos o cargar la cuenta a un cliente."
+                    onApply={applyAccountCoupon}
+                    onRemove={removeAccountCoupon}
+                  />
+                </section>
+              )}
+
               <section className="account-totals">
+                {hasCoupon && <div className="account-discount"><span>Subtotal</span><strong>{formatCurrency(account.subtotal_cop ?? account.total_cop + account.discount_cop)}</strong></div>}
+                {hasCoupon && <div className="account-discount"><span>Descuento ({account.coupon_code})</span><strong>−{formatCurrency(account.discount_cop)}</strong></div>}
                 <div><span>Total</span><strong>{formatCurrency(account.total_cop)}</strong></div>
                 <div><span>Pagado</span><strong>{formatCurrency(registeredTotal - pendingTotal(account.payments))}</strong></div>
                 <div className="account-balance"><span>Saldo por cobrar</span><strong>{formatCurrency(Math.max(balance, 0))}</strong></div>
@@ -290,8 +326,8 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged, canC
 
         {pickerOpen && <AccountProductPicker onAddItems={addItems} onClose={() => setPickerOpen(false)} />}
         {creditOpen && <CreditChargeDialog total={account?.total_cop ?? 0} isManager={isManager} onConfirm={chargeToCustomer} onClose={() => setCreditOpen(false)} />}
-        {paymentOpen && <PaymentPlanDialog mode="pay" title="Cobrar cuenta" lines={planLines()} balance={Math.max(balance, 0)} onSubmit={registerRows} onClose={() => setPaymentOpen(false)} />}
-        {sendPayOpen && account && <PaymentPlanDialog mode="send" title="Enviar a cocina y cobrar" lines={planLines()} balance={account.total_cop} onSubmit={sendWithPayments} onClose={() => setSendPayOpen(false)} />}
+        {paymentOpen && <PaymentPlanDialog mode="pay" title="Cobrar cuenta" lines={planLines()} balance={Math.max(balance, 0)} onSubmit={registerRows} onClose={() => setPaymentOpen(false)} allowProducts={!hasCoupon} />}
+        {sendPayOpen && account && <PaymentPlanDialog mode="send" title="Enviar a cocina y cobrar" lines={planLines()} balance={account.total_cop} onSubmit={sendWithPayments} onClose={() => setSendPayOpen(false)} allowProducts={!hasCoupon} />}
       </aside>
     </div>
   );
