@@ -9,6 +9,8 @@ import '@/components/comidas/staff-meals.css';
 import { PaymentPlanDialog } from '@/components/payments/PaymentPlanDialog';
 import { approveOrderSplitPayment, type PaymentRowInput } from '@/lib/payments';
 import { EditPendingOrderDialog } from '@/components/caja/EditPendingOrderDialog';
+import { CouponField } from '@/components/coupons/CouponField';
+import { applyCoupon, removeCoupon } from '@/lib/coupons';
 import './cashier-orders.css';
 
 type PaymentMethod = 'cash' | 'bre_b' | 'card';
@@ -17,6 +19,9 @@ type PendingOrder = {
   id: string;
   order_number: number;
   total_cop: number;
+  subtotal_cop?: number | null;
+  discount_cop?: number | null;
+  coupon_code?: string | null;
   guest_name: string | null;
   guest_phone: string | null;
   created_at: string;
@@ -45,17 +50,17 @@ export function CashierOrders({ isManager = false, readOnly = false, canCredit =
   const loadOrders = useCallback(async (): Promise<void> => {
     setLoading(true);
     setLoadError(null);
-    const { data, error } = await supabase
-      .from('nexora_orders')
-      .select('id, order_number, total_cop, guest_name, guest_phone, created_at, nexora_order_items(id, product_name, quantity, unit_price_cop)')
-      .eq('status', 'pending_payment')
-      .order('created_at');
+    const query = (columns: string) => supabase.from('nexora_orders').select(columns).eq('status', 'pending_payment').order('created_at');
+    // Si todavia no se aplico el SQL de cupones, se cargan los pedidos igual sin esas columnas.
+    let result = await query('id, order_number, total_cop, subtotal_cop, discount_cop, coupon_code, guest_name, guest_phone, created_at, nexora_order_items(id, product_name, quantity, unit_price_cop)');
+    if (result.error) result = await query('id, order_number, total_cop, guest_name, guest_phone, created_at, nexora_order_items(id, product_name, quantity, unit_price_cop)');
+    const { data, error } = result;
     setLoading(false);
     if (error) {
       setLoadError('No pudimos cargar los pedidos pendientes de pago.');
       return;
     }
-    setOrders((data ?? []) as PendingOrder[]);
+    setOrders((data ?? []) as unknown as PendingOrder[]);
   }, []);
 
   useEffect(() => { void loadOrders(); }, [loadOrders]);
@@ -98,6 +103,20 @@ function PendingOrderCard({ order, customers, isManager, readOnly, onApproved }:
   const [editing, setEditing] = useState(false);
   const [splitOpen, setSplitOpen] = useState(false);
   const [reason, setReason] = useState('');
+
+  const hasCoupon = !!order.coupon_code;
+  const applyOrderCoupon = async (code: string): Promise<string | null> => {
+    const result = await applyCoupon(order.id, code);
+    if (result.error) return result.error;
+    await onApproved();
+    return null;
+  };
+  const removeOrderCoupon = async (): Promise<string | null> => {
+    const failure = await removeCoupon(order.id);
+    if (failure) return failure;
+    await onApproved();
+    return null;
+  };
 
   const reject = async (): Promise<void> => {
     setError(null);
@@ -182,6 +201,7 @@ function PendingOrderCard({ order, customers, isManager, readOnly, onApproved }:
         </div>
         <strong className="cashier-total">{formatCurrency(order.total_cop)}</strong>
       </header>
+      {hasCoupon && <p className="account-discount" style={{ margin: 0, fontSize: '.8rem' }}>Subtotal {formatCurrency(order.subtotal_cop ?? order.total_cop + (order.discount_cop ?? 0))} · cupón {order.coupon_code}: −{formatCurrency(order.discount_cop ?? 0)}</p>}
       {isManager && !readOnly && (
         <button className="outline-button" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => setEditing(true)}>Editar pedido</button>
       )}
@@ -192,6 +212,11 @@ function PendingOrderCard({ order, customers, isManager, readOnly, onApproved }:
         ))}
       </ul>
       {readOnly ? <p className="muted">Pendiente de cobro en caja.</p> : (<>
+      <CouponField
+        applied={hasCoupon ? { code: order.coupon_code ?? '', discount: order.discount_cop ?? 0 } : null}
+        onApply={applyOrderCoupon}
+        onRemove={removeOrderCoupon}
+      />
       <div className="cashier-methods" role="radiogroup" aria-label="Medio de pago">
         {methodOptions.map((option) => (
           <button key={option.value} type="button" role="radio" aria-checked={method === option.value} className={method === option.value ? 'selected' : ''} onClick={() => setMethod(option.value)}>
@@ -255,6 +280,7 @@ function PendingOrderCard({ order, customers, isManager, readOnly, onApproved }:
           balance={order.total_cop}
           onSubmit={approveSplit}
           onClose={() => setSplitOpen(false)}
+          allowProducts={!hasCoupon}
         />
       )}
     </article>

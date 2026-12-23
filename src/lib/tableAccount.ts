@@ -25,6 +25,9 @@ export type TableAccount = {
   order_number: number;
   status: string;
   total_cop: number;
+  subtotal_cop: number | null;
+  discount_cop: number;
+  coupon_code: string | null;
   credit_status: 'pending' | 'approved' | null;
   credit_customer_id: string | null;
   lines: AccountLine[];
@@ -44,6 +47,9 @@ type AccountRow = {
   order_number: number;
   status: string;
   total_cop: number;
+  subtotal_cop?: number | null;
+  discount_cop?: number | null;
+  coupon_code?: string | null;
   credit_status: 'pending' | 'approved' | null;
   credit_customer_id: string | null;
   nexora_order_items: AccountLine[] | null;
@@ -51,26 +57,33 @@ type AccountRow = {
 };
 
 export async function fetchOpenTableAccount(tableId: string): Promise<{ account: TableAccount | null; error: string | null }> {
-  const { data, error } = await supabase
+  const query = (columns: string) => supabase
     .from('nexora_orders')
-    .select('id, order_number, status, total_cop, credit_status, credit_customer_id, nexora_order_items(id, product_name, quantity, unit_price_cop, line_total_cop), nexora_payments(id, method, status, amount_cop, reference, nexora_payment_items(order_item_id, quantity))')
+    .select(columns)
     .eq('table_id', tableId)
     .in('status', openAccountStatuses)
     .neq('payment_status', 'paid')
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
+  // Si todavia no se aplico el SQL de cupones, la cuenta se carga igual sin esas columnas.
+  let result = await query('id, order_number, status, total_cop, subtotal_cop, discount_cop, coupon_code, credit_status, credit_customer_id, nexora_order_items(id, product_name, quantity, unit_price_cop, line_total_cop), nexora_payments(id, method, status, amount_cop, reference, nexora_payment_items(order_item_id, quantity))');
+  if (result.error) result = await query('id, order_number, status, total_cop, credit_status, credit_customer_id, nexora_order_items(id, product_name, quantity, unit_price_cop, line_total_cop), nexora_payments(id, method, status, amount_cop, reference, nexora_payment_items(order_item_id, quantity))');
+  const { data, error } = result;
 
   if (error) return { account: null, error: 'No pudimos cargar la cuenta de esta mesa.' };
   if (!data) return { account: null, error: null };
 
-  const row = data as AccountRow;
+  const row = data as unknown as AccountRow;
   return {
     account: {
       id: row.id,
       order_number: row.order_number,
       status: row.status,
       total_cop: row.total_cop,
+      subtotal_cop: row.subtotal_cop ?? null,
+      discount_cop: row.discount_cop ?? 0,
+      coupon_code: row.coupon_code ?? null,
       credit_status: row.credit_status ?? null,
       credit_customer_id: row.credit_customer_id ?? null,
       lines: row.nexora_order_items ?? [],

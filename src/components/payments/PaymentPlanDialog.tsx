@@ -31,11 +31,13 @@ type Props = {
   balance: number;
   onSubmit: (rows: PaymentRowInput[]) => Promise<string | null>;
   onClose: () => void;
+  /** Falso cuando el pedido tiene cupón: el descuento cubre todo el pedido, así que solo se paga por valor. */
+  allowProducts?: boolean;
 };
 
 const methods: PaymentMethod[] = ['cash', 'bre_b', 'card'];
 
-export function PaymentPlanDialog({ mode, title, lines, balance, onSubmit, onClose }: Props) {
+export function PaymentPlanDialog({ mode, title, lines, balance, onSubmit, onClose, allowProducts = true }: Props) {
   const [rows, setRows] = useState<PaymentRowInput[]>([]);
   const [kind, setKind] = useState<'valor' | 'productos'>('valor');
   const [method, setMethod] = useState<PaymentMethod>('cash');
@@ -122,7 +124,7 @@ export function PaymentPlanDialog({ mode, title, lines, balance, onSubmit, onClo
             <div className="payplan-add">
               <div className="payplan-kind" role="group" aria-label="Cómo se divide">
                 <button type="button" className={kind === 'valor' ? 'selected' : ''} aria-pressed={kind === 'valor'} onClick={() => setKind('valor')}>Por valor</button>
-                <button type="button" className={kind === 'productos' ? 'selected' : ''} aria-pressed={kind === 'productos'} onClick={() => setKind('productos')}>Cuenta separada (por productos)</button>
+                {allowProducts && <button type="button" className={kind === 'productos' ? 'selected' : ''} aria-pressed={kind === 'productos'} onClick={() => setKind('productos')}>Cuenta separada (por productos)</button>}
               </div>
               <div className="payplan-methods" role="group" aria-label="Medio de pago">
                 {methods.map((m: PaymentMethod) => (
