@@ -1,0 +1,84 @@
+/* Celular e iPad: pantallas más compactas (menos scroll) y formularios grandes y fáciles de tocar. Va después de responsive.css. */
+
+/* ---------- Formularios de insumo, compra y movimiento: grandes, claros y con el botón siempre a la vista ---------- */
+@media (max-width: 1024px), (pointer: coarse) {
+  .inventory-modal { width: min(640px, 100%); }
+  .inventory-modal .account-header { position: sticky; top: 0; z-index: 2; background: #fff; padding: 16px 18px 12px; }
+  .inventory-modal .account-header h2 { font-size: 1.45rem; }
+  .inventory-modal .account-header .icon-button { width: 48px; height: 48px; }
+  .inventory-modal .inventory-form { gap: 20px; padding: 18px; }
+  .inventory-modal .inventory-form > label, .inventory-modal .inventory-form-row label, .inventory-modal .recipe-add label {
+    gap: 8px; font-size: 1rem; font-weight: 700; color: #27312d;
+  }
+  .inventory-modal input:not([type="checkbox"]), .inventory-modal select, .inventory-modal textarea {
+    min-height: 56px; padding: 12px 14px; border: 2px solid #cfd9cc; border-radius: 12px; font-size: 18px !important; font-weight: 600; color: #1f2a24;
+  }
+  .inventory-modal input:focus, .inventory-modal select:focus { outline: 3px solid #9cc3a8; border-color: #1f5a3c; }
+  .inventory-modal small { font-size: .88rem; line-height: 1.4; color: #5f6b63; }
+  .inventory-modal .inventory-form-row { grid-template-columns: 1fr; gap: 18px; }
+  .inventory-modal .payment-methods { margin: 0 18px; gap: 10px; }
+  .inventory-modal .payment-methods button { min-height: 64px; padding: 14px 8px; border-width: 2px; border-radius: 14px; font-size: 1rem; }
+  .inventory-modal .payment-hint { margin: 8px 18px 4px; font-size: .95rem; line-height: 1.45; color: #4e5b52; }
+  .inventory-modal .inventory-form .payment-hint { margin: 0; }
+  .inventory-modal .inline-check, .inventory-modal .inventory-check { gap: 12px; padding: 12px 14px; border: 2px solid #e1e8df; border-radius: 12px; font-size: 1rem; }
+  .inventory-modal .inline-check input, .inventory-modal .inventory-check input { width: 26px; height: 26px; min-height: 0; flex: 0 0 auto; accent-color: #1f5a3c; }
+  .inventory-modal .inventory-preview { padding: 16px; border: 2px solid #d5e5d3; border-radius: 14px; }
+  .inventory-modal .inventory-preview span { font-size: .95rem; }
+  .inventory-modal .inventory-preview strong { font-size: 1.4rem; }
+  .inventory-modal .inventory-preview small { font-size: .95rem; }
+  .inventory-modal .similar-option { padding: 12px 0; font-size: 1rem; }
+  /* El botón principal queda fijo abajo mientras llenas el formulario */
+  .inventory-modal .inventory-form-footer {
+    position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 10px;
+    padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid #e6ebe5; background: #fff; box-shadow: 0 -8px 18px rgba(31, 41, 36, .07);
+  }
+  .inventory-modal .inventory-form-footer .primary-button, .inventory-modal .inventory-form-footer .outline-button { min-height: 60px; border-radius: 14px; font-size: 1.1rem; font-weight: 800; }
+  .inventory-modal .auth-feedback, .inventory-modal .form-problem { margin: 0 18px 8px; font-size: 1rem; }
+}
+
+/* ---------- Celulares: menos scroll ---------- */
+@media (max-width: 720px) {
+  .page-wrap { padding-top: 18px; }
+  .page-heading { margin-bottom: 14px; gap: 8px; }
+  .page-heading h1 { font-size: 1.5rem; }
+  .page-heading .muted { display: none; }
+  .panel { padding: 12px; }
+  .inventory-page, .inventory-section { gap: 14px; }
+  /* Barras de botones (rangos, pestañas): una sola fila que se desliza, en vez de ocupar varias líneas */
+  .fin-controls { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: 4px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .fin-controls::-webkit-scrollbar { display: none; }
+  .fin-controls > * { flex: 0 0 auto; }
+  .fin-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .fin-card { padding: 11px 12px; }
+  .fin-card strong { font-size: 1.05rem; overflow-wrap: anywhere; }
+  /* Listas largas con su propio scroll dentro de la tarjeta */
+  .fin-scroll { max-height: 70vh; }
+  .fin-table th, .fin-table td { padding-left: 6px; padding-right: 6px; }
+  /* Tarjetas de insumo: lo importante arriba y botones grandes abajo */
+  .inventory-row { padding: 12px; gap: 10px; }
+  .inventory-actions .outline-button { flex: 1 1 0; justify-content: center; min-height: 48px; font-size: .95rem; }
+  .inventory-toolbar .primary-button { min-height: 52px; justify-content: center; font-size: 1rem; }
+  .inventory-search { min-height: 50px; }
+}
+
+/* ---------- iPad: aprovecha el ancho ---------- */
+@media (min-width: 721px) and (max-width: 1100px) {
+  .fin-cards { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .inventory-actions .outline-button { min-height: 44px; }
+}
+
+/* Sin zoom accidental ni desborde horizontal en ninguna pantalla */
+.account-modal, .page-wrap, .panel { max-width: 100%; }
+.fin-table { word-break: normal; }
+
+/* ---------- Formulario de gastos (Compras y gastos): mismos campos grandes ---------- */
+@media (max-width: 1024px), (pointer: coarse) {
+  .fin-form { grid-template-columns: 1fr; gap: 16px; }
+  .fin-form label { gap: 8px; font-size: 1rem; font-weight: 700; color: #27312d; }
+  .fin-form input:not([type="checkbox"]), .fin-form select { min-height: 56px; padding: 12px 14px; border: 2px solid #cfd9cc; border-radius: 12px; font-size: 18px !important; font-weight: 600; }
+  .fin-form input:focus, .fin-form select:focus { outline: 3px solid #9cc3a8; border-color: #1f5a3c; }
+  .fin-form .inline-check { gap: 12px; padding: 12px 14px; border: 2px solid #e1e8df; border-radius: 12px; }
+  .fin-form .inline-check input { width: 26px; height: 26px; min-height: 0; accent-color: #1f5a3c; }
+  .panel:has(> .fin-form) .primary-button { width: 100%; min-height: 60px; border-radius: 14px; font-size: 1.1rem; font-weight: 800; }
+}
+@media (min-width: 721px) and (max-width: 1024px) { .fin-form { grid-template-columns: 1fr 1fr; } }
