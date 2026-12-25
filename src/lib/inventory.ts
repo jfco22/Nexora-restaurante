@@ -16,6 +16,9 @@ export type InventoryItem = {
   is_active: boolean;
   /** Gramos que pesa 1 ml de este insumo (agua 1, leche 1,03...). Sirve para comprar o contar en litros u onzas líquidas. Opcional. */
   density_g_per_ml?: number | null;
+  /** Categoría contable (1 a 7) y si carga al costo del producto (SQL 183/184). */
+  accounting_category_code?: number | null;
+  charges_to_product?: boolean | null;
 };
 
 export type InventoryItemInput = {
@@ -24,6 +27,8 @@ export type InventoryItemInput = {
   storage_location: StorageLocation;
   min_stock: number;
   density_g_per_ml?: number | null;
+  accounting_category_code?: number | null;
+  charges_to_product?: boolean | null;
 };
 
 export type CatalogProduct = { id: string; name: string; category: string };
@@ -77,11 +82,14 @@ export async function fetchInventory(): Promise<InventorySnapshot> {
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
 
-  const withDensity = await supabase
+  const withCategory = await supabase
     .from('nexora_inventory_items')
-    .select('id, name, unit, storage_location, min_stock, current_stock, unit_cost_cop, is_active, density_g_per_ml')
+    .select('id, name, unit, storage_location, min_stock, current_stock, unit_cost_cop, is_active, density_g_per_ml, accounting_category_code, charges_to_product')
     .order('name');
-  // Si todavía no se aplicó el archivo 180 (columna de densidad), se carga igual sin ella.
+  // Si todavía no se aplicó el 184 (categoría) o el 180 (densidad), se carga igual sin esas columnas.
+  const withDensity = withCategory.error
+    ? await supabase.from('nexora_inventory_items').select('id, name, unit, storage_location, min_stock, current_stock, unit_cost_cop, is_active, density_g_per_ml').order('name')
+    : withCategory;
   const baseItems = withDensity.error
     ? await supabase.from('nexora_inventory_items').select('id, name, unit, storage_location, min_stock, current_stock, unit_cost_cop, is_active').order('name')
     : withDensity;
@@ -125,6 +133,7 @@ export async function saveInventoryItem(itemId: string | null, input: InventoryI
     storage_location: input.storage_location,
     min_stock: input.min_stock,
     ...(input.density_g_per_ml !== undefined ? { density_g_per_ml: input.density_g_per_ml } : {}),
+    ...(input.accounting_category_code !== undefined ? { accounting_category_code: input.accounting_category_code, charges_to_product: input.charges_to_product ?? null } : {}),
   };
   const { error } = itemId
     ? await supabase.from('nexora_inventory_items').update(payload).eq('id', itemId)
