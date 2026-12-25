@@ -57,6 +57,14 @@ export type ReportSummary = {
   expenses_by_category: { category: ExpenseCategory; total: number }[];
 };
 
+export type ManagementReport = {
+  by_month: { month: string; sales: number; orders: number; cogs: number; opex: number; payroll: number; invest: number }[];
+  by_account: { code: number; records: number; total: number }[];
+  by_order_type: { order_type: string; orders: number; total: number }[];
+  by_weekday: { dow: number; days: number; total: number }[];
+  discounts_total: number; days_with_sales: number;
+};
+
 export const orderTypeLabels: Record<string, string> = { salon: 'Salón', takeaway: 'Para llevar', delivery: 'Domicilio' };
 
 type Result<T> = { data: T; error: string | null };
@@ -70,6 +78,8 @@ async function call<T>(name: string, params: Record<string, unknown>, empty: T):
 export const fetchSales = (from: string, to: string): Promise<Result<SaleRecord[]>> => call('list_nexora_sales', { range_from: from, range_to: to }, []);
 export const fetchPurchases = (from: string, to: string): Promise<Result<PurchaseRecord[]>> => call('list_nexora_purchases', { range_from: from, range_to: to }, []);
 export const fetchExpenses = (from: string, to: string): Promise<Result<ExpenseRecord[]>> => call('list_nexora_expenses', { range_from: from, range_to: to }, []);
+/** Datos de los reportes gerenciales (SQL 191). Si todavía no se corrió, el error lo dice. */
+export const fetchManagement = (from: string, to: string): Promise<Result<ManagementReport | null>> => call<ManagementReport | null>('nexora_management_report', { range_from: from, range_to: to }, null);
 export const fetchSummary = (from: string, to: string): Promise<Result<ReportSummary | null>> => call<ReportSummary | null>('nexora_report_summary', { range_from: from, range_to: to }, null);
 
 /** Cambia la fecha y hora (hora de Bogotá, "AAAA-MM-DDTHH:mm") de una venta. Solo propietario y gerente. */

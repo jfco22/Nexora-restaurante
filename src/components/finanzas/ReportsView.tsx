@@ -4,14 +4,19 @@ import { FormProblem } from '@/components/FormProblem';
 import { formatCurrency } from '@/lib/format';
 import { methodLabels } from '@/lib/dashboardData';
 import { expenseCategories, fetchSummary, longDay, type ReportSummary } from '@/lib/finance';
+import { ManagementReports } from '@/components/finanzas/ManagementReports';
 import { shiftDate, startOfMonth, startOfWeek, todayBogota } from '@/lib/workTime';
 
-type RangeKey = 'hoy' | 'semana' | 'mes' | 'mes_pasado' | 'rango';
+type RangeKey = 'hoy' | 'semana' | 'mes' | 'mes_pasado' | 'proyecto' | 'rango';
+type Tab = 'resumen' | 'gerencial';
+/** Inicio del proyecto: primeras compras del Excel. */
+const PROJECT_START = '2026-08-01';
 
 /** Resultado del negocio en un período: ventas, compras, gastos, horas pagadas y lo que queda. */
 export function ReportsView({ onOpenSales }: { onOpenSales: () => void }) {
   const today = todayBogota();
   const [range, setRange] = useState<RangeKey>('mes');
+  const [tab, setTab] = useState<Tab>('resumen');
   const [customFrom, setCustomFrom] = useState(shiftDate(today, -29));
   const [customTo, setCustomTo] = useState(today);
   const [summary, setSummary] = useState<ReportSummary | null>(null);
@@ -26,18 +31,19 @@ export function ReportsView({ onOpenSales }: { onOpenSales: () => void }) {
       const lastDay = shiftDate(startOfMonth(today), -1);
       return { from: startOfMonth(lastDay), to: lastDay };
     }
+    if (range === 'proyecto') return { from: PROJECT_START, to: today };
     return { from: customFrom, to: customTo };
   }, [range, today, customFrom, customTo]);
   const rangeProblem = !from || !to ? 'Elige la fecha inicial y la final.' : to < from ? 'La fecha final no puede ser anterior a la inicial.' : null;
 
   const load = useCallback(async (): Promise<void> => {
-    if (rangeProblem) { setSummary(null); setLoading(false); return; }
+    if (rangeProblem || tab !== 'resumen') { setSummary(null); setLoading(false); return; }
     setLoading(true);
     const result = await fetchSummary(from, to);
     setSummary(result.data);
     setError(result.error);
     setLoading(false);
-  }, [from, to, rangeProblem]);
+  }, [from, to, rangeProblem, tab]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -57,7 +63,12 @@ export function ReportsView({ onOpenSales }: { onOpenSales: () => void }) {
       </div>
 
       <div className="fin-controls">
-        {([['hoy', 'Hoy'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['mes_pasado', 'Mes pasado'], ['rango', 'Entre fechas']] as [RangeKey, string][]).map(([key, label]) => (
+        {([['resumen', 'Resumen del período'], ['gerencial', 'Reportes gerenciales']] as [Tab, string][]).map(([key, label]) => (
+          <button key={key} className={`chip ${tab === key ? 'active' : ''}`} type="button" onClick={() => setTab(key)}>{label}</button>
+        ))}
+      </div>
+      <div className="fin-controls">
+        {([['hoy', 'Hoy'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['mes_pasado', 'Mes pasado'], ['proyecto', 'Todo el proyecto'], ['rango', 'Entre fechas']] as [RangeKey, string][]).map(([key, label]) => (
           <button key={key} className={`chip ${range === key ? 'active' : ''}`} type="button" onClick={() => setRange(key)}>{label}</button>
         ))}
         {range === 'rango' && (
@@ -69,10 +80,11 @@ export function ReportsView({ onOpenSales }: { onOpenSales: () => void }) {
       </div>
       <FormProblem message={rangeProblem} />
       <p className="fin-note">Del {longDay(from)} al {longDay(to)}</p>
-      {error && <p className="auth-feedback error" role="alert">{error}</p>}
-      {loading && <p className="muted">Cargando reporte...</p>}
+      {tab === 'gerencial' && !rangeProblem && <ManagementReports from={from} to={to} />}
+      {tab === 'resumen' && error && <p className="auth-feedback error" role="alert">{error}</p>}
+      {tab === 'resumen' && loading && <p className="muted">Cargando reporte...</p>}
 
-      {summary && !loading && (
+      {tab === 'resumen' && summary && !loading && (
         <>
           <div className="fin-cards">
             <div className="fin-card"><span>Ventas</span><strong>{formatCurrency(Number(summary.sales_total))}</strong><small>{summary.payments_count} pagos · {summary.orders_count} pedidos</small></div>
