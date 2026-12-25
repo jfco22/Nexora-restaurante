@@ -236,7 +236,7 @@ export function MovementDialog({ item, onRegistered, onClose }: MovementDialogPr
 
         <div className="inventory-form-footer">
           <button className="primary-button full-width" type="submit" disabled={!canSubmit}>
-            {busy ? 'Registrando...' : 'Registrar movimiento'}
+            {busy ? 'Guardando...' : kind === 'purchase' ? 'Guardar compra' : kind === 'waste' ? 'Guardar merma' : 'Guardar conteo'}
           </button>
         </div>
       </form>

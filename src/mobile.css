@@ -82,3 +82,7 @@
   .panel:has(> .fin-form) .primary-button { width: 100%; min-height: 60px; border-radius: 14px; font-size: 1.1rem; font-weight: 800; }
 }
 @media (min-width: 721px) and (max-width: 1024px) { .fin-form { grid-template-columns: 1fr 1fr; } }
+
+/* Foco visible con teclado y menos movimiento si el dispositivo lo pide */
+.inventory-modal button:focus-visible, .fin-form button:focus-visible { outline: 3px solid #1f5a3c; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .inventory-section, .sidebar, .recipe-row { animation: none !important; transition: none !important; } }
