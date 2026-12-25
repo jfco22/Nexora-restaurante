@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Coffee, Copy, MessageCircle, Plus, RefreshCw, Search } from 'lucide-react';
 import { LOYALTY_GOAL, addLoyaltyStamp, createLoyaltyCard, fetchLoyaltyCards, loyaltyLink, loyaltyWhatsappLink, redeemLoyaltyCoffee, type LoyaltyCard } from '@/lib/loyalty';
+import { PromoAudience } from '@/components/loyalty/PromoAudience';
+import '@/components/finanzas/finance.css';
 import './loyalty.css';
 
 /** Pantalla del personal: crear tarjetas, sumar sellos y canjear cafés. */
@@ -13,6 +15,7 @@ export function LoyaltyView() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<'tarjetas' | 'promos'>('tarjetas');
   const [orderNumbers, setOrderNumbers] = useState<Record<string, string>>({});
 
   const load = useCallback(async (): Promise<void> => {
@@ -64,6 +67,12 @@ export function LoyaltyView() {
         <button className="outline-button" type="button" onClick={() => void load()}><RefreshCw size={15} /> Actualizar</button>
       </div>
 
+      <div className="fin-controls">
+        <button type="button" className={`chip ${tab === 'tarjetas' ? 'active' : ''}`} onClick={() => setTab('tarjetas')}>Tarjetas</button>
+        <button type="button" className={`chip ${tab === 'promos' ? 'active' : ''}`} onClick={() => setTab('promos')}>Clientes y promociones</button>
+      </div>
+      {tab === 'promos' && <PromoAudience />}
+      {tab === 'tarjetas' && <>
       <form className="loyalty-card-box loyalty-new" onSubmit={(event) => void create(event)}>
         <h2>Nueva tarjeta</h2>
         <div className="loyalty-grid">
@@ -102,6 +111,7 @@ export function LoyaltyView() {
           ))}
         </ul>
       )}
+      </>}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { cancelCreditRequest, fetchCreditCustomersBasic, requestCreditCharge, ty
 import { formatCurrency } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { CouponField } from '@/components/coupons/CouponField';
+import { OrderCustomerBox } from '@/components/loyalty/OrderCustomerBox';
 import { applyCoupon, removeCoupon } from '@/lib/coupons';
 import { fetchOpenTableAccount, paymentMethodLabels, userFacingError, type AccountPayment, type TableAccount } from '@/lib/tableAccount';
 
@@ -245,6 +246,10 @@ export function TableAccountPanel({ tableId, tableName, onClose, onChanged, canC
                   </ul>
                 )}
               </section>
+
+              {account.lines.length > 0 && (
+                <section className="account-section"><OrderCustomerBox orderId={account.id} /></section>
+              )}
 
               {account.lines.length > 0 && (hasCoupon || canEditCoupon) && (
                 <section className="account-section">

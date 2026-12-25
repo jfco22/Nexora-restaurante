@@ -10,6 +10,7 @@ import { PaymentPlanDialog } from '@/components/payments/PaymentPlanDialog';
 import { approveOrderSplitPayment, type PaymentRowInput } from '@/lib/payments';
 import { EditPendingOrderDialog } from '@/components/caja/EditPendingOrderDialog';
 import { CouponField } from '@/components/coupons/CouponField';
+import { OrderCustomerBox } from '@/components/loyalty/OrderCustomerBox';
 import { applyCoupon, removeCoupon } from '@/lib/coupons';
 import './cashier-orders.css';
 
@@ -202,6 +203,7 @@ function PendingOrderCard({ order, customers, isManager, readOnly, onApproved }:
         <strong className="cashier-total">{formatCurrency(order.total_cop)}</strong>
       </header>
       {hasCoupon && <p className="account-discount" style={{ margin: 0, fontSize: '.8rem' }}>Subtotal {formatCurrency(order.subtotal_cop ?? order.total_cop + (order.discount_cop ?? 0))} · cupón {order.coupon_code}: −{formatCurrency(order.discount_cop ?? 0)}</p>}
+      <OrderCustomerBox orderId={order.id} name={order.guest_name ?? ''} phone={order.guest_phone ?? ''} disabled={readOnly} />
       {isManager && !readOnly && (
         <button className="outline-button" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => setEditing(true)}>Editar pedido</button>
       )}
