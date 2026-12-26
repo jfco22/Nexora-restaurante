@@ -14,7 +14,7 @@ import {
   type DaySummary, type PersonSummary, type WeekSummary, type WorkRow,
 } from '@/lib/workTime';
 import {
-  addWorkSession, adjustWorkSession, createWorkDevice, fetchWorkReport, listWorkDevices, listWorkPayments, payMethodLabels, payWorkHours, setWorkDeviceActive, setWorkRate, voidWorkPayment,
+  addWorkSession, adjustWorkSession, createWorkDevice, fetchWorkReport, listWorkDevices, listWorkPayments, payMethodLabels, payWorkHours, registerManualPayment, setWorkDeviceActive, setWorkRate, voidWorkPayment,
   type DeviceRecord, type PayMethod, type PaymentRecord,
 } from '@/lib/workTimeApi';
 
@@ -26,6 +26,12 @@ const timeOf = (iso: string): string => new Date(iso).toLocaleTimeString('es-CO'
 const dayLabel = (ymd: string): string => new Date(`${ymd}T12:00:00-05:00`).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'America/Bogota' });
 const shortDate = (ymd: string): string => new Date(`${ymd}T12:00:00-05:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: 'America/Bogota' });
 const dateTimeLabel = (iso: string | null): string => (iso ? new Date(iso).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' }) : 'nunca');
+/** Texto del detalle de un pago: horas × valor, jornadas × valor, y descuento si lo hubo. */
+const paymentDetail = (payment: PaymentRecord): string => {
+  const discount = payment.discount_cop ? ` − ${formatCurrency(payment.discount_cop)} de descuento` : '';
+  if (payment.kind === 'jornada') return `${payment.qty ?? 1} ${Number(payment.qty ?? 1) === 1 ? 'jornada' : 'jornadas'} × ${formatCurrency(payment.unit_value_cop ?? 0)}${discount}`;
+  return `${formatMinutes(payment.minutes)} × ${formatCurrency(payment.hourly_rate_cop)}/h${discount}`;
+};
 const statusLabel = { paid: 'Pagada', partial: 'Pago parcial', pending: 'Sin pagar' } as const;
 
 /** Solo el propietario y los gerentes llegan a esta pantalla. */
@@ -41,6 +47,7 @@ export function HoursView({ tracking }: { tracking: WorkTracking }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<WorkRow | null>(null);
   const [adding, setAdding] = useState(false);
+  const [manual, setManual] = useState(false);
   const [paying, setPaying] = useState<PayTarget | null>(null);
   const [rateFor, setRateFor] = useState<{ userId: string; name: string; rate: number } | null>(null);
   const [voiding, setVoiding] = useState<PaymentRecord | null>(null);
@@ -96,7 +103,10 @@ export function HoursView({ tracking }: { tracking: WorkTracking }) {
           <h1>Horas trabajadas</h1>
           <p className="muted">Las horas de cada persona se cuentan solas desde que inicia sesión en un equipo del restaurante. Aquí las revisas, las corriges y registras el pago.</p>
         </div>
-        <button className="primary-button" type="button" onClick={() => setAdding(true)}><Plus size={16} /> Agregar turno</button>
+        <div className="page-heading-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="outline-button" type="button" onClick={() => setManual(true)}><Plus size={16} /> Registrar pago manual</button>
+          <button className="primary-button" type="button" onClick={() => setAdding(true)}><Plus size={16} /> Agregar turno</button>
+        </div>
       </div>
 
       {notice && <p className="auth-feedback success team-notice" role="status">{notice}</p>}
@@ -181,7 +191,7 @@ export function HoursView({ tracking }: { tracking: WorkTracking }) {
               <li key={payment.payment_id} className={payment.voided_at ? 'voided' : ''}>
                 <div className="info">
                   <strong>{payment.display_name}</strong>
-                  <small>{shortDate(payment.from_date)} al {shortDate(payment.to_date)} · {formatMinutes(payment.minutes)} × {formatCurrency(payment.hourly_rate_cop)}/h · {payMethodLabels[payment.method]}</small>
+                  <small>{shortDate(payment.from_date)} al {shortDate(payment.to_date)} · {paymentDetail(payment)} · {payMethodLabels[payment.method]}</small>
                   <small>Pagado el {dateTimeLabel(payment.paid_at)} por {payment.paid_by_name}{payment.note ? ` · ${payment.note}` : ''}</small>
                   {payment.voided_at && <small>Anulado el {dateTimeLabel(payment.voided_at)}: {payment.void_reason}</small>}
                 </div>
@@ -222,8 +232,86 @@ export function HoursView({ tracking }: { tracking: WorkTracking }) {
       )}
       {paying && <PayDialog target={paying} rows={rows} minFrom={from} maxTo={to} onClose={() => setPaying(null)} onPaid={(message: string) => { setPaying(null); done(message); }} />}
       {rateFor && <RateDialog target={rateFor} onClose={() => setRateFor(null)} onSaved={(message: string) => { setRateFor(null); done(message); }} />}
+      {manual && <ManualPaymentDialog people={people} today={today} onClose={() => setManual(false)} onSaved={(message: string) => { setManual(false); done(message); }} />}
       {voiding && <VoidDialog payment={voiding} onClose={() => setVoiding(null)} onVoided={() => { setVoiding(null); done('Pago anulado. Esas horas volvieron a quedar sin pagar.'); }} />}
     </div>
+  );
+}
+
+function ManualPaymentDialog({ people, today, onClose, onSaved }: { people: StaffOption[]; today: string; onClose: () => void; onSaved: (message: string) => void }) {
+  const [userId, setUserId] = useState('');
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const [kind, setKind] = useState<'manual_horas' | 'jornada'>('jornada');
+  const [qtyText, setQtyText] = useState('1');
+  const [valueText, setValueText] = useState('');
+  const [discountText, setDiscountText] = useState('');
+  const [method, setMethod] = useState<PayMethod>('efectivo');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [overlap, setOverlap] = useState(false);
+
+  const qty = Number(qtyText);
+  const value = Number(valueText);
+  const discount = discountText.trim() === '' ? 0 : Number(discountText);
+  const gross = Number.isFinite(qty) && Number.isFinite(value) ? Math.round(qty * value) : 0;
+  const amount = gross - (Number.isFinite(discount) ? discount : 0);
+  const unitWord = kind === 'jornada' ? 'jornadas' : 'horas';
+  const problem = !userId ? 'Elige a la persona.'
+    : !from || !to ? 'Elige la fecha inicial y la final.'
+    : to < from ? 'La fecha final no puede ser anterior a la inicial.'
+    : !(qty > 0) ? `Escribe cuántas ${unitWord} son (por ejemplo ${kind === 'jornada' ? '1' : '8,5'}).`
+    : wholeAmountProblem(valueText, kind === 'jornada' ? 'el valor de la jornada' : 'el valor por hora', { min: 1, max: 10000000, example: kind === 'jornada' ? '60000' : '8000' })
+    ?? (!Number.isFinite(discount) || discount < 0 ? 'El descuento debe ser un número igual o mayor que 0.' : amount < 0 ? 'El descuento no puede ser mayor que el valor.' : null);
+
+  const submit = async (allowOverlap: boolean): Promise<void> => {
+    if (problem) return;
+    setBusy(true); setError(null);
+    const result = await registerManualPayment({ userId, from, to, kind, qty, unitValue: value, discount, method, note: note.trim(), allowOverlap });
+    setBusy(false);
+    if (result.error) { setOverlap(/^Ya hay un pago/.test(result.error)); setError(result.error); return; }
+    onSaved(`Pago registrado: ${formatCurrency(result.amount)} a ${people.find((p: StaffOption) => p.user_id === userId)?.display_name ?? 'la persona'}.`);
+  };
+
+  return (
+    <Dialog title="Registrar pago manual" eyebrow="Jornadas u horas con su propio valor" busy={busy} onClose={onClose}>
+      <form className="team-form" noValidate onSubmit={(event: React.FormEvent<HTMLFormElement>) => { event.preventDefault(); void submit(false); }}>
+        <label>Persona
+          <select value={userId} onChange={(event: React.ChangeEvent<HTMLSelectElement>) => setUserId(event.target.value)}>
+            <option value="">Elige a la persona</option>
+            {people.map((person: StaffOption) => <option key={person.user_id} value={person.user_id}>{person.display_name}</option>)}
+          </select>
+        </label>
+        <div className="hours-two">
+          <label>Desde<input type="date" value={from} max={today} onChange={(event: React.ChangeEvent<HTMLInputElement>) => { setFrom(event.target.value); if (to < event.target.value) setTo(event.target.value); }} /></label>
+          <label>Hasta<input type="date" value={to} min={from} max={today} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setTo(event.target.value)} /></label>
+        </div>
+        <div className="hours-ranges" role="group" aria-label="Tipo de pago">
+          <button type="button" className={`chip ${kind === 'jornada' ? 'active' : ''}`} onClick={() => { setKind('jornada'); setQtyText('1'); }}>Jornada completa (valor fijo del día)</button>
+          <button type="button" className={`chip ${kind === 'manual_horas' ? 'active' : ''}`} onClick={() => { setKind('manual_horas'); setQtyText(''); }}>Por horas (valor por hora)</button>
+        </div>
+        <div className="hours-two">
+          <label>{kind === 'jornada' ? 'Número de jornadas' : 'Total de horas'}<NumberInput value={qtyText} onChange={setQtyText} decimals /></label>
+          <label>{kind === 'jornada' ? 'Valor de cada jornada (COP)' : 'Valor de la hora (COP)'}<NumberInput value={valueText} onChange={setValueText} /></label>
+        </div>
+        <label>Descuento (opcional, por ejemplo un adelanto)<NumberInput value={discountText} onChange={setDiscountText} hideEmptyError /></label>
+        <label>Forma de pago
+          <select value={method} onChange={(event: React.ChangeEvent<HTMLSelectElement>) => setMethod(event.target.value as PayMethod)}>
+            {(Object.keys(payMethodLabels) as PayMethod[]).map((key: PayMethod) => <option key={key} value={key}>{payMethodLabels[key]}</option>)}
+          </select>
+        </label>
+        <label>Nota (opcional)<input value={note} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setNote(event.target.value)} placeholder="Ej. Yamile, 6 nov al 4 dic, hoja de sueldos" maxLength={200} /></label>
+        <p className="hours-preview">{gross > 0 ? <>{qty} {unitWord} × {formatCurrency(value)} = <strong>{formatCurrency(gross)}</strong>{discount > 0 ? <> − {formatCurrency(discount)} = <strong>{formatCurrency(amount)}</strong></> : null}</> : 'Escribe la cantidad y el valor para ver el total.'}</p>
+        <FormProblem message={problem} />
+        {error && <p className="auth-feedback error" role="alert">{error}</p>}
+        <div className="team-dialog-actions">
+          <button className="outline-button" type="button" onClick={onClose} disabled={busy}>Cancelar</button>
+          {overlap && <button className="outline-button" type="button" disabled={busy || problem !== null} onClick={() => void submit(true)}>Registrar de todas formas</button>}
+          <button className="primary-button" type="submit" disabled={busy || problem !== null}>{busy ? 'Guardando…' : `Registrar ${formatCurrency(Math.max(amount, 0))}`}</button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
@@ -356,7 +444,7 @@ function VoidDialog({ payment, onClose, onVoided }: { payment: PaymentRecord; on
   return (
     <Dialog title="Anular pago" eyebrow={`${payment.display_name} · ${formatCurrency(payment.amount_cop)}`} busy={busy} onClose={onClose}>
       <form className="team-form" noValidate onSubmit={(event: React.FormEvent<HTMLFormElement>) => void submit(event)}>
-        <p className="hours-preview">Las horas de este pago ({formatMinutes(payment.minutes)}) volverán a quedar <strong>sin pagar</strong>. El pago se queda en el historial como anulado.</p>
+        <p className="hours-preview">{payment.kind === 'jornada' || payment.kind === 'manual_horas' ? <>Este pago registrado a mano se anula y deja de sumar. Queda en el historial como anulado.</> : <>Las horas de este pago ({formatMinutes(payment.minutes)}) volverán a quedar <strong>sin pagar</strong>. El pago se queda en el historial como anulado.</>}</p>
         <label>Motivo (obligatorio)<input value={reason} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setReason(event.target.value)} placeholder="Ej. pago equivocado" maxLength={200} /></label>
         <FormProblem message={problem} />
         {error && <p className="auth-feedback error" role="alert">{error}</p>}
