@@ -93,6 +93,8 @@ export type PaymentRecord = {
   payment_id: string; user_id: string; display_name: string; from_date: string; to_date: string; minutes: number;
   hourly_rate_cop: number; amount_cop: number; method: PayMethod; note: string | null; paid_at: string;
   paid_by_name: string; voided_at: string | null; void_reason: string | null;
+  /** 'horas' (turnos del reloj), 'manual_horas' o 'jornada'. Llegan con el SQL 193. */
+  kind?: 'horas' | 'manual_horas' | 'jornada'; qty?: number | null; unit_value_cop?: number | null; discount_cop?: number;
 };
 
 export async function setWorkRate(userId: string, rate: number): Promise<Failure> {
@@ -118,4 +120,20 @@ export async function listWorkPayments(from: string, to: string): Promise<{ paym
 export async function voidWorkPayment(paymentId: string, reason: string): Promise<Failure> {
   const { error } = await supabase.rpc('void_nexora_work_payment', { payment_id_input: paymentId, reason_input: reason });
   return failure(error);
+}
+
+/** Pago registrado a mano: horas con su propio valor por hora, o jornadas completas a un valor fijo. */
+export async function registerManualPayment(input: {
+  userId: string; from: string; to: string; kind: 'manual_horas' | 'jornada'; qty: number; unitValue: number; discount: number; method: PayMethod; note: string; allowOverlap: boolean;
+}): Promise<{ amount: number; error: Failure }> {
+  const { data, error } = await supabase.rpc('register_nexora_work_manual', {
+    user_id_input: input.userId, from_date_input: input.from, to_date_input: input.to, kind_input: input.kind, qty_input: input.qty,
+    unit_value_input: input.unitValue, discount_input: input.discount, method_input: input.method, note_input: input.note || null, allow_overlap_input: input.allowOverlap,
+  });
+  const row = Array.isArray(data) ? (data[0] as { amount_cop: number } | undefined) : undefined;
+  if (error || !row) {
+    const missing = /PGRST202|Could not find the function/i.test(error?.message ?? '');
+    return { amount: 0, error: missing ? 'Falta correr el SQL 193 (pagos manuales) en la base de datos.' : failure(error) ?? 'No se pudo registrar el pago.' };
+  }
+  return { amount: row.amount_cop, error: null };
 }
