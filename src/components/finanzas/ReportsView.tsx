@@ -4,11 +4,12 @@ import { FormProblem } from '@/components/FormProblem';
 import { formatCurrency } from '@/lib/format';
 import { methodLabels } from '@/lib/dashboardData';
 import { expenseCategories, fetchSummary, longDay, type ReportSummary } from '@/lib/finance';
+import { CashClosings } from '@/components/finanzas/CashClosings';
 import { ManagementReports } from '@/components/finanzas/ManagementReports';
 import { shiftDate, startOfMonth, startOfWeek, todayBogota } from '@/lib/workTime';
 
 type RangeKey = 'hoy' | 'semana' | 'mes' | 'mes_pasado' | 'proyecto' | 'rango';
-type Tab = 'resumen' | 'gerencial';
+type Tab = 'resumen' | 'gerencial' | 'cierres';
 /** Inicio del proyecto: primeras compras del Excel. */
 const PROJECT_START = '2026-08-01';
 
@@ -63,7 +64,7 @@ export function ReportsView({ onOpenSales }: { onOpenSales: () => void }) {
       </div>
 
       <div className="fin-controls">
-        {([['resumen', 'Resumen del período'], ['gerencial', 'Reportes gerenciales']] as [Tab, string][]).map(([key, label]) => (
+        {([['resumen', 'Resumen del período'], ['gerencial', 'Reportes gerenciales'], ['cierres', 'Cierres de caja']] as [Tab, string][]).map(([key, label]) => (
           <button key={key} className={`chip ${tab === key ? 'active' : ''}`} type="button" onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
@@ -81,6 +82,7 @@ export function ReportsView({ onOpenSales }: { onOpenSales: () => void }) {
       <FormProblem message={rangeProblem} />
       <p className="fin-note">Del {longDay(from)} al {longDay(to)}</p>
       {tab === 'gerencial' && !rangeProblem && <ManagementReports from={from} to={to} />}
+      {tab === 'cierres' && !rangeProblem && <CashClosings from={from} to={to} />}
       {tab === 'resumen' && error && <p className="auth-feedback error" role="alert">{error}</p>}
       {tab === 'resumen' && loading && <p className="muted">Cargando reporte...</p>}
 
