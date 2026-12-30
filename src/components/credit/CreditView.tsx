@@ -4,7 +4,7 @@ import { NumberInput } from '@/components/NumberInput';
 import { FormProblem } from '@/components/FormProblem';
 import { formatCurrency } from '@/lib/format';
 import {
-  creditMethodLabels, fetchCreditableOrders, fetchCreditOverview, requestCreditCharge, fetchCreditStatement, registerCreditPayment, resolveCreditCharge, saveCreditCustomer,
+  creditMethodLabels, fetchCreditableOrders, fetchCreditOverview, requestCreditCharge, fetchCreditStatement, registerCreditPayment, resolveCreditCharge, saveCreditCustomer, setCreditOwnerAccount,
   type CreditAccount, type CreditItem, type CreditMethod, type CreditPending, type CreditStatementRow, type CreditableOrder,
 } from '@/lib/credit';
 import '@/components/credit/credit.css';
@@ -40,6 +40,15 @@ export function CreditView() {
     setBusy(true);
     setError(null);
     const failure = await resolveCreditCharge(entryId, approve);
+    setBusy(false);
+    if (failure) setError(failure);
+    await load();
+  };
+
+  const toggleOwner = async (account: CreditAccount): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    const failure = await setCreditOwnerAccount(account.customer_id, !account.is_owner_account);
     setBusy(false);
     if (failure) setError(failure);
     await load();
@@ -120,12 +129,13 @@ export function CreditView() {
               <tbody>
                 {accounts.map((a: CreditAccount) => (
                   <tr key={a.customer_id} className={a.is_active ? '' : 'credit-off'}>
-                    <td><strong>{a.name}</strong>{!a.is_active && <small> · inactivo</small>}{a.note && <small className="credit-note">{a.note}</small>}</td>
+                    <td><strong>{a.name}</strong>{!a.is_active && <small> · inactivo</small>}{a.is_owner_account && <small> · cuenta de propietario</small>}{a.note && <small className="credit-note">{a.note}</small>}</td>
                     <td>{formatCurrency(a.charged_cop)}</td>
                     <td>{formatCurrency(a.paid_cop)}</td>
                     <td className={a.balance_cop > 0 ? 'credit-owed' : ''}><b>{formatCurrency(a.balance_cop)}</b></td>
                     <td>{a.last_activity ? dateLabel(a.last_activity) : '—'}</td>
-                    <td><button className="outline-button" type="button" onClick={() => setOpenId(openId === a.customer_id ? null : a.customer_id)}>{openId === a.customer_id ? 'Cerrar' : 'Ver cuenta'}</button></td>
+                    <td><button className="outline-button" type="button" onClick={() => setOpenId(openId === a.customer_id ? null : a.customer_id)}>{openId === a.customer_id ? 'Cerrar' : 'Ver cuenta'}</button>{' '}
+                      <button className="outline-button" type="button" disabled={busy} title="El encargado de turno solo puede cargar a las cuentas de propietario" onClick={() => void toggleOwner(a)}>{a.is_owner_account ? 'Quitar de propietario' : 'Es de propietario'}</button></td>
                   </tr>
                 ))}
               </tbody>

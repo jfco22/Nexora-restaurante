@@ -8,6 +8,8 @@ export type CreditCustomerBasic = { customer_id: string; name: string };
 export type CreditAccount = {
   customer_id: string; name: string; phone: string | null; note: string | null; is_active: boolean;
   charged_cop: number; paid_cop: number; balance_cop: number; last_activity: string | null;
+  /** Cuenta de propietario: el encargado de turno puede cargarle pedidos (SQL 202). */
+  is_owner_account?: boolean;
 };
 export type CreditItem = { name: string; quantity: number; line_total_cop: number };
 export type CreditPending = {
@@ -74,4 +76,11 @@ export async function registerCreditPayment(input: { customerId: string; amount:
 export async function fetchCreditableOrders(): Promise<{ orders: CreditableOrder[]; error: string | null }> {
   const { data, error } = await supabase.rpc('list_nexora_creditable_orders');
   return { orders: (data ?? []) as CreditableOrder[], error: fail(error) };
+}
+
+/** Marca o desmarca una cuenta como "cuenta de propietario" (propietario y gerente). */
+export async function setCreditOwnerAccount(customerId: string, isOwner: boolean): Promise<string | null> {
+  const { error } = await supabase.rpc('set_nexora_credit_owner_account', { customer_id_input: customerId, is_owner_input: isOwner });
+  if (error && /PGRST202|Could not find the function/i.test(error.message ?? '')) return 'Falta correr el SQL 202 (cuentas de propietario) en la base de datos.';
+  return error ? userFacingError(error) : null;
 }
