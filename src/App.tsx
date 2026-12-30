@@ -302,7 +302,7 @@ function App() {
     return () => window.clearInterval(timer);
   }, [session, isManagerRole, view]);
   // Cuentas por cobrar disponibles al armar un pedido en la Carta (solo quien puede cargar cuentas).
-  const canChargeAccounts = Boolean(profile && ['owner', 'manager', 'cashier', 'waiter'].includes(profile.role));
+  const canChargeAccounts = Boolean(profile && ['owner', 'manager', 'cashier', 'waiter', 'operator'].includes(profile.role));
   useEffect(() => {
     if (!session || !canChargeAccounts || view !== 'carta') return;
     void fetchCreditCustomersBasic().then((result) => setChargeCustomers(result.customers));
@@ -482,7 +482,7 @@ function App() {
       </aside>
 
       {profile?.role === 'operator' && cashChecked && !cashShift && !cashPanelOpen && online && <CashShiftPanel shift={null} mandatory onChanged={refreshCashShift} onClose={() => undefined} onSignOut={() => void signOutNow()} />}
-      {cashPanelOpen && <CashShiftPanel shift={cashShift} onChanged={refreshCashShift} onClose={() => setCashPanelOpen(false)} readOnly={cashViewOnly(profile?.role)} canCredit={profile?.role !== 'operator'} />}
+      {cashPanelOpen && <CashShiftPanel shift={cashShift} onChanged={refreshCashShift} onClose={() => setCashPanelOpen(false)} readOnly={cashViewOnly(profile?.role)} canCredit />}
 
       <main className="main-content">
         <header className="topbar">
@@ -493,7 +493,7 @@ function App() {
         </header>
 
         {shownView === 'inicio' && <Dashboard profile={profile} onNavigate={(nextView: View) => setView(nextView)} />}
-        {shownView === 'salon' && <SalonView canChargeToCustomer={Boolean(profile && ['owner', 'manager', 'cashier', 'waiter'].includes(profile.role))} isManager={Boolean(profile && MANAGING_ROLES.includes(profile.role))} />}
+        {shownView === 'salon' && <SalonView canChargeToCustomer={Boolean(profile && ['owner', 'manager', 'cashier', 'waiter', 'operator'].includes(profile.role))} isManager={Boolean(profile && MANAGING_ROLES.includes(profile.role))} />}
         {shownView === 'caja' && <CashierOrders isManager={isManagerRole} readOnly={cashViewOnly(profile?.role)} />}
         {shownView === 'lealtad' && <LoyaltyView />}
         {shownView === 'cupones' && <CouponsView />}
