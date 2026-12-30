@@ -60,7 +60,7 @@ export function CostsView() {
         <button type="button" className={`chip ${sort === 'costo_alto' ? 'active' : ''}`} onClick={() => setSort('costo_alto')}>Costo más alto (%)</button>
         <button type="button" className={`chip ${sort === 'margen_bajo' ? 'active' : ''}`} onClick={() => setSort('margen_bajo')}>Menos ganancia</button>
       </div>
-      <section className="panel costs-panel costs-rules">
+      <section className="panel costs-rules" style={{ padding: 16, marginBottom: 12 }}>
         <h2>Precio sugerido</h2>
         <p className="muted">Precio base = costo de insumos ÷ parte de la venta para insumos. Luego se suma el impoconsumo sobre ese precio base.</p>
         <div className="fin-controls">
