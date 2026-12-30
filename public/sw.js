@@ -3,7 +3,7 @@
  * NO toca las llamadas a Supabase (otro dominio): los datos y las ventas sin internet los maneja la app.
  * Para forzar una actualización de todo lo guardado, sube el número de VERSION.
  */
-const VERSION = 'nexora-v1';
+const VERSION = 'nexora-v2'; // v2: limpia copias dañadas (archivos de estilos guardados por error como páginas)
 const SHELL_CACHE = `${VERSION}-shell`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const MAX_ASSETS = 120; // tope de archivos guardados: libera memoria del equipo
@@ -52,12 +52,17 @@ async function networkFirstNavigation(request) {
   }
 }
 
+// Un archivo (css, js, imagen) nunca puede ser una página web. Si el servidor responde con una página (por ejemplo mientras se publica
+// una versión nueva), NO se guarda: si se guardara, el equipo quedaría sin estilos hasta borrar los datos del sitio.
+const looksLikeWrongPage = (response) => (response.headers.get('content-type') || '').toLowerCase().includes('text/html');
+
 async function cacheFirst(request) {
   const cache = await caches.open(ASSET_CACHE);
   const cached = await cache.match(request);
-  if (cached) return cached;
+  if (cached && !looksLikeWrongPage(cached)) return cached;
+  if (cached) await cache.delete(request);
   const response = await fetch(request);
-  if (response.ok) {
+  if (response.ok && !looksLikeWrongPage(response)) {
     cache.put(request, response.clone()).then(() => trimCache(ASSET_CACHE, MAX_ASSETS));
   }
   return response;
