@@ -2,7 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import '@/components/finanzas/finance.css';
 import '@/components/finanzas/costs.css';
 import { formatCurrency } from '@/lib/format';
-import { fetchProductCosts, type ProductCost } from '@/lib/productCosts';
+import { currentBreakdown, defaultPricingRules, fetchProductCosts, ingredientShare, suggestPrice, type PricingRules, type ProductCost } from '@/lib/productCosts';
+
+const RULES_KEY = 'nexora.pricingRules';
+const loadRules = (): PricingRules => {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(RULES_KEY) ?? 'null') as Partial<PricingRules> | null;
+    return saved ? { ...defaultPricingRules, ...saved } : defaultPricingRules;
+  } catch { return defaultPricingRules; }
+};
+const pct = (value: number): string => `${value.toLocaleString('es-CO', { maximumFractionDigits: 1 })} %`;
 
 type Sort = 'categoria' | 'costo_alto' | 'margen_bajo';
 
@@ -13,6 +22,13 @@ export function CostsView() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<Sort>('categoria');
+  const [rules, setRules] = useState<PricingRules>(loadRules);
+  const setRule = (key: 'opexPct' | 'profitPct' | 'taxPct', raw: string): void => {
+    const value = Math.min(Math.max(Number(raw.replace(',', '.')) || 0, 0), 99);
+    setRules((current: PricingRules) => ({ ...current, [key]: value }));
+  };
+  useEffect(() => { try { window.localStorage.setItem(RULES_KEY, JSON.stringify(rules)); } catch { /* sin almacenamiento: se usan los valores de esta sesión */ } }, [rules]);
+  const share = ingredientShare(rules);
 
   useEffect(() => {
     void fetchProductCosts().then(({ data, error: failure }) => { setRows(data); setError(failure); setLoading(false); });
@@ -44,6 +60,19 @@ export function CostsView() {
         <button type="button" className={`chip ${sort === 'costo_alto' ? 'active' : ''}`} onClick={() => setSort('costo_alto')}>Costo más alto (%)</button>
         <button type="button" className={`chip ${sort === 'margen_bajo' ? 'active' : ''}`} onClick={() => setSort('margen_bajo')}>Menos ganancia</button>
       </div>
+      <section className="panel costs-rules" style={{ padding: 16, marginBottom: 12 }}>
+        <h2>Precio sugerido</h2>
+        <p className="muted">Precio base = costo de insumos ÷ parte de la venta para insumos. Luego se suma el impoconsumo sobre ese precio base.</p>
+        <div className="fin-controls">
+          <label>Gastos operativos (% de la venta)<input inputMode="decimal" value={rules.opexPct} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setRule('opexPct', event.target.value)} /></label>
+          <label>Ganancia neta que quieres (%)<input inputMode="decimal" value={rules.profitPct} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setRule('profitPct', event.target.value)} /></label>
+          <label>Impoconsumo (%)<input inputMode="decimal" value={rules.taxPct} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setRule('taxPct', event.target.value)} /></label>
+          <label className="combo-check"><input type="checkbox" checked={rules.roundTo100} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setRules({ ...rules, roundTo100: event.target.checked })} /> Redondear hacia arriba a $100</label>
+        </div>
+        {share === null
+          ? <p className="auth-feedback error" role="alert">Gastos + ganancia deben sumar menos de 100 %: así no queda nada para los insumos.</p>
+          : <p className="fin-note">Reparto del precio base: insumos <b>{pct(share)}</b> · gastos <b>{pct(rules.opexPct)}</b> · ganancia <b>{pct(rules.profitPct)}</b>. Ejemplo: insumos de $4.800 → base $16.000 + impoconsumo $1.280 = <b>$17.280</b>.</p>}
+      </section>
       {error && <p className="auth-feedback error" role="alert">{error}</p>}
       {loading && <p className="muted">Cargando costos...</p>}
       {!loading && !error && (
@@ -51,11 +80,14 @@ export function CostsView() {
           {(withoutRecipe > 0 || incomplete > 0) && <p className="fin-note">{withoutRecipe > 0 ? `${withoutRecipe} producto(s) sin receta (costo 0). ` : ''}{incomplete > 0 ? `${incomplete} producto(s) con insumos sin costo cargado: su costo real es mayor.` : ''}</p>}
           <section className="panel costs-panel">
             <table className="costs-table">
-              <thead><tr><th>Producto</th><th>Categoría</th><th className="num">Precio</th><th className="num">Costo</th><th className="num">Ganancia</th><th className="num">Costo %</th><th>Avisos</th></tr></thead>
+              <thead><tr><th>Producto</th><th>Categoría</th><th className="num">Precio</th><th className="num">Costo</th><th className="num">Ganancia</th><th className="num">Costo %</th><th className="num">Precio base</th><th className="num">Impoconsumo</th><th className="num">Precio sugerido</th><th className="num">Frente al actual</th><th>Reparto hoy (insumos · gastos · ganancia)</th><th>Avisos</th></tr></thead>
               <tbody>
                 {shown.map((row: ProductCost) => {
                   const notes = [row.lines === 0 ? 'Sin receta: no descuenta inventario' : row.missing ? `Sin costo cargado: ${row.missing}` : '', row.has_options ? 'No incluye las opciones a escoger' : ''].filter(Boolean).join(' · ');
                   const tone = row.cost_pct === null ? '' : row.cost_pct > 40 ? 'bad' : row.cost_pct > 30 ? 'warn' : '';
+                  const suggestion = suggestPrice(row.cost_cop, rules);
+                  const diff = suggestion ? suggestion.final - row.price_cop : null;
+                  const now = row.cost_cop > 0 ? currentBreakdown(row.price_cop, row.cost_cop, rules) : null;
                   return (
                     <tr key={row.product_id}>
                       <td className="name"><strong>{row.name}</strong>{row.is_combo && <small>Combo</small>}</td>
@@ -64,6 +96,11 @@ export function CostsView() {
                       <td className="num" data-label="Costo">{formatCurrency(Math.round(row.cost_cop))}</td>
                       <td className="num" data-label="Ganancia">{formatCurrency(Math.round(row.margin_cop))}</td>
                       <td className="num" data-label="Costo %">{row.cost_pct === null || row.cost_cop === 0 ? '—' : <span className={`costs-pill ${tone}`}>{row.cost_pct.toLocaleString('es-CO')} %</span>}</td>
+                      <td className="num" data-label="Precio base">{suggestion ? formatCurrency(suggestion.base) : '—'}</td>
+                      <td className="num" data-label="Impoconsumo">{suggestion ? formatCurrency(suggestion.tax) : '—'}</td>
+                      <td className="num" data-label="Precio sugerido"><strong>{suggestion ? formatCurrency(suggestion.final) : '—'}</strong></td>
+                      <td className="num" data-label="Frente al actual">{diff === null ? '—' : <span className={`costs-pill ${diff > 0 ? 'warn' : ''}`}>{diff > 0 ? '+' : ''}{formatCurrency(diff)}</span>}</td>
+                      <td data-label="Reparto hoy">{now ? <span className={now.profitPct < rules.profitPct ? 'costs-pill warn' : ''}>{pct(now.ingredientsPct)} · {pct(now.opexPct)} · {pct(now.profitPct)}</span> : '—'}</td>
                       <td className="notes">{notes}</td>
                     </tr>
                   );
@@ -71,7 +108,7 @@ export function CostsView() {
               </tbody>
             </table>
           </section>
-          <p className="fin-note">El costo no incluye mano de obra ni gastos fijos. Si un insumo no tiene costo, aparece en "Avisos" y el costo real es mayor.</p>
+          <p className="fin-note">El costo no incluye mano de obra ni gastos fijos. El precio sugerido y el reparto usan los porcentajes de arriba (se guardan en este navegador); "Frente al actual" es cuánto subiría (+) o bajaría el precio de la carta. En el reparto de hoy, los gastos se asumen en el porcentaje que escribiste y la ganancia es lo que sobra. Si un insumo no tiene costo, aparece en "Avisos" y el costo real es mayor.</p>
         </>
       )}
     </div>

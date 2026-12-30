@@ -24,3 +24,8 @@
   .costs-table td.notes { grid-column: 1 / -1; min-width: 0; font-size: .82rem; }
   .costs-table td.notes:empty { display: none; }
 }
+
+.costs-rules .fin-controls { align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+.costs-rules label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+.costs-rules input[inputmode] { width: 110px; }
+@media (min-width: 721px) { .costs-panel:has(.costs-table) { overflow-x: auto; } }
