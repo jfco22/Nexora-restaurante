@@ -39,6 +39,7 @@ export function CombosDialog({ onClose, onChanged, openComboId }: { onClose: () 
     setLoaded(true);
     const wanted = openComboId ? result.combos.find((c: Combo) => c.combo_id === openComboId) : undefined;
     if (wanted) setDraft({ comboId: wanted.combo_id, name: wanted.name, description: wanted.description, price: String(wanted.price_cop), active: wanted.is_active, lines: toLines(wanted.components), extras: toExtras(wanted.extra_items), hadExtras: (wanted.extra_items ?? []).length > 0 });
+    else if (openComboId && !result.error) setError('Este combo no aparece en la lista porque falta correr el SQL 203 en la base de datos.');
   }, [openComboId]);
 
   useEffect(() => { void load(); }, [load]);
@@ -252,7 +253,15 @@ export function CombosDialog({ onClose, onChanged, openComboId }: { onClose: () 
 
             <FormProblem message={problem} />
             <div className="combo-footer">
-              <button className="outline-button" type="button" onClick={() => { setDraft(null); setError(null); }} disabled={busy}>Volver</button>
+              <button className="outline-button" type="button" onClick={() => { setDraft(null); setError(null); setConfirmDelete(null); }} disabled={busy}>Volver</button>
+              {draft.comboId && (confirmDelete === draft.comboId ? (
+                <>
+                  <button className="primary-button" type="button" disabled={busy} onClick={() => { const found = combos.find((c: Combo) => c.combo_id === draft.comboId); if (found) void remove(found).then(() => setDraft(null)); }}>Sí, eliminar combo</button>
+                  <button className="outline-button" type="button" disabled={busy} onClick={() => setConfirmDelete(null)}>No</button>
+                </>
+              ) : (
+                <button className="outline-button" type="button" disabled={busy} onClick={() => setConfirmDelete(draft.comboId)}><Trash2 size={15} /> Eliminar combo</button>
+              ))}
               <button className="primary-button" type="submit" disabled={Boolean(problem) || busy}><Save size={16} /> {busy ? 'Guardando…' : 'Guardar combo'}</button>
             </div>
           </form>
