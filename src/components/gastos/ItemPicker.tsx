@@ -15,7 +15,7 @@ export function ItemPicker({ items, value, onChange, label = 'Insumo' }: { items
   return (
     <div className="item-picker">
       <label>{label}
-        <input value={query} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)} placeholder="Escribe para buscar (ej. pollo, cilantro)" />
+        <input value={query} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') e.preventDefault(); }} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)} placeholder="Escribe para buscar (ej. pollo, cilantro)" />
       </label>
       {selected && <p className="muted" style={{ margin: '4px 0' }}>Escogido: <strong>{selected.name}</strong> ({selected.unit}) · <button type="button" className="outline-button" onClick={() => onChange('')}>Quitar</button></p>}
       <div role="listbox" aria-label="Insumos" style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 220, overflowY: 'auto' }}>

@@ -3,14 +3,17 @@ import { Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { NumberInput } from '@/components/NumberInput';
 import { FormProblem } from '@/components/FormProblem';
 import { formatCurrency } from '@/lib/format';
-import { fetchCombos, looseTotal, saveCombo, type Combo, type ComboComponent, type ComboLineDraft, type ComboProduct } from '@/lib/combos';
+import { ItemPicker } from '@/components/gastos/ItemPicker';
+import { fetchInventory, type InventoryItem } from '@/lib/inventory';
+import { deleteCombo, fetchCombos, looseTotal, saveCombo, saveComboExtras, type Combo, type ComboComponent, type ComboExtra, type ComboExtraDraft, type ComboLineDraft, type ComboProduct } from '@/lib/combos';
 import '@/components/salon/account.css';
 import '@/components/inventory/inventory.css';
 import '@/components/menu/combos.css';
 
-type Draft = { comboId: string | null; name: string; description: string; price: string; active: boolean; lines: ComboLineDraft[] };
+type Draft = { comboId: string | null; name: string; description: string; price: string; active: boolean; lines: ComboLineDraft[]; extras: ComboExtraDraft[]; hadExtras: boolean };
 
-const emptyDraft = (): Draft => ({ comboId: null, name: '', description: '', price: '', active: true, lines: [] });
+const emptyDraft = (): Draft => ({ comboId: null, name: '', description: '', price: '', active: true, lines: [], extras: [], hadExtras: false });
+const toExtras = (extras: ComboExtra[] | undefined): ComboExtraDraft[] => (extras ?? []).map((e: ComboExtra) => ({ item_id: e.item_id, quantity: String(e.quantity) }));
 const toLines = (components: ComboComponent[]): ComboLineDraft[] => components.map((c: ComboComponent) => ({ product_id: c.product_id, quantity: c.quantity }));
 
 /** Crear y cambiar combos. Solo propietario y gerente. Productos y precios salen de la carta. */
@@ -22,6 +25,11 @@ export function CombosDialog({ onClose, onChanged, openComboId }: { onClose: () 
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState('');
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [extraPick, setExtraPick] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+
+  useEffect(() => { void fetchInventory().then((snap) => setInventory(snap.items)); }, []);
 
   const load = useCallback(async (): Promise<void> => {
     const result = await fetchCombos();
@@ -30,7 +38,7 @@ export function CombosDialog({ onClose, onChanged, openComboId }: { onClose: () 
     setError(result.error);
     setLoaded(true);
     const wanted = openComboId ? result.combos.find((c: Combo) => c.combo_id === openComboId) : undefined;
-    if (wanted) setDraft({ comboId: wanted.combo_id, name: wanted.name, description: wanted.description, price: String(wanted.price_cop), active: wanted.is_active, lines: toLines(wanted.components) });
+    if (wanted) setDraft({ comboId: wanted.combo_id, name: wanted.name, description: wanted.description, price: String(wanted.price_cop), active: wanted.is_active, lines: toLines(wanted.components), extras: toExtras(wanted.extra_items), hadExtras: (wanted.extra_items ?? []).length > 0 });
   }, [openComboId]);
 
   useEffect(() => { void load(); }, [load]);
@@ -47,12 +55,13 @@ export function CombosDialog({ onClose, onChanged, openComboId }: { onClose: () 
     : draft.lines.length === 0 ? 'Agrega los productos que lleva el combo con la lista de abajo.'
     : units < 2 ? 'Un combo lleva al menos dos productos (o dos unidades del mismo).'
     : draft.price.trim() === '' || !(priceNumber > 0) ? 'Escribe el precio de venta del combo.'
+    : draft.extras.some((extra: ComboExtraDraft) => !(Number(extra.quantity.replace(',', '.')) > 0)) ? 'Escribe la cantidad de cada insumo extra (o quítalo).'
     : discount < 0 ? `El combo no puede costar más que los productos sueltos (${formatCurrency(loose)}). Baja el precio.`
     : null;
 
   const edit = (combo: Combo): void => {
     setError(null);
-    setDraft({ comboId: combo.combo_id, name: combo.name, description: combo.description, price: String(combo.price_cop), active: combo.is_active, lines: toLines(combo.components) });
+    setDraft({ comboId: combo.combo_id, name: combo.name, description: combo.description, price: String(combo.price_cop), active: combo.is_active, lines: toLines(combo.components), extras: toExtras(combo.extra_items), hadExtras: (combo.extra_items ?? []).length > 0 });
   };
 
   const addLine = (): void => {
@@ -73,9 +82,16 @@ export function CombosDialog({ onClose, onChanged, openComboId }: { onClose: () 
     if (!draft || problem || busy) return;
     setBusy(true);
     setError(null);
-    const failure = await saveCombo({ comboId: draft.comboId, name: draft.name, description: draft.description, price: priceNumber, active: draft.active, lines: draft.lines });
+    const saved = await saveCombo({ comboId: draft.comboId, name: draft.name, description: draft.description, price: priceNumber, active: draft.active, lines: draft.lines });
+    if (saved.error) { setBusy(false); setError(saved.error); return; }
+    if (saved.id && (draft.extras.length > 0 || draft.hadExtras)) {
+      const extrasFailure = await saveComboExtras(saved.id, draft.extras);
+      if (extrasFailure) {
+        // El combo ya quedó guardado; se queda en pantalla para reintentar los insumos.
+        setBusy(false); setError(`El combo se guardó, pero no los insumos: ${extrasFailure}`); setDraft({ ...draft, comboId: saved.id }); await load(); onChanged(); return;
+      }
+    }
     setBusy(false);
-    if (failure) { setError(failure); return; }
     setDraft(null);
     await load();
     onChanged();
@@ -84,11 +100,30 @@ export function CombosDialog({ onClose, onChanged, openComboId }: { onClose: () 
   const toggleActive = async (combo: Combo): Promise<void> => {
     setBusy(true);
     setError(null);
-    const failure = await saveCombo({ comboId: combo.combo_id, name: combo.name, description: combo.description, price: combo.price_cop, active: !combo.is_active, lines: toLines(combo.components) });
+    const saved = await saveCombo({ comboId: combo.combo_id, name: combo.name, description: combo.description, price: combo.price_cop, active: !combo.is_active, lines: toLines(combo.components) });
     setBusy(false);
+    if (saved.error) { setError(saved.error); return; }
+    await load();
+    onChanged();
+  };
+
+  const remove = async (combo: Combo): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    const failure = await deleteCombo(combo.combo_id);
+    setBusy(false);
+    setConfirmDelete(null);
     if (failure) { setError(failure); return; }
     await load();
     onChanged();
+  };
+
+  const addExtra = (): void => {
+    if (!draft || !extraPick) return;
+    if (draft.extras.some((extra: ComboExtraDraft) => extra.item_id === extraPick)) { setError('Ese insumo ya está en el combo: cámbiale la cantidad.'); return; }
+    setError(null);
+    setDraft({ ...draft, extras: [...draft.extras, { item_id: extraPick, quantity: '' }] });
+    setExtraPick('');
   };
 
   return (
@@ -116,12 +151,21 @@ export function CombosDialog({ onClose, onChanged, openComboId }: { onClose: () 
                   <div className="combo-main">
                     <strong>{combo.name}</strong>
                     <small>{combo.components.map((c: ComboComponent) => `${c.quantity} ${c.name}`).join(' + ')}</small>
+                    {(combo.extra_items ?? []).length > 0 && <small>Insumos propios: {(combo.extra_items ?? []).map((e: ComboExtra) => `${e.quantity} ${e.unit} ${e.name}`).join(', ')}</small>}
                     <small>Venta {formatCurrency(combo.price_cop)} · sueltos {formatCurrency(combo.loose_total_cop)} · descuento {formatCurrency(combo.loose_total_cop - combo.price_cop)}</small>
                   </div>
                   <div className="combo-actions">
                     <span className={`combo-badge ${combo.is_active ? 'on' : ''}`}>{combo.is_active ? 'Activo' : 'Desactivado'}</span>
                     <button className="icon-button" type="button" aria-label={`Editar ${combo.name}`} onClick={() => edit(combo)}><Pencil size={15} /></button>
                     <button className="outline-button" type="button" disabled={busy} onClick={() => void toggleActive(combo)}>{combo.is_active ? 'Desactivar' : 'Activar'}</button>
+                    {confirmDelete === combo.combo_id ? (
+                      <>
+                        <button className="primary-button" type="button" disabled={busy} onClick={() => void remove(combo)}>Sí, eliminar</button>
+                        <button className="outline-button" type="button" disabled={busy} onClick={() => setConfirmDelete(null)}>No</button>
+                      </>
+                    ) : (
+                      <button className="icon-button" type="button" aria-label={`Eliminar ${combo.name}`} disabled={busy} onClick={() => setConfirmDelete(combo.combo_id)}><Trash2 size={15} /></button>
+                    )}
                   </div>
                 </li>
               ))}
@@ -167,6 +211,25 @@ export function CombosDialog({ onClose, onChanged, openComboId }: { onClose: () 
                 <button className="outline-button" type="button" onClick={addLine} disabled={!pick}><Plus size={15} /> Agregar</button>
               </div>
               {noRecipe.length > 0 && <p className="combo-warning">Sin receta de inventario: {noRecipe.map((line: ComboLineDraft) => products.find((p: ComboProduct) => p.product_id === line.product_id)?.name).join(', ')}. Mientras no la tengan, el combo no descontará sus insumos (pestaña Recetas de Inventario).</p>}
+            </div>
+
+            <div className="combo-lines">
+              <p className="recipe-add-title">Insumos propios del combo que se descuentan del inventario <span className="muted">(opcional)</span></p>
+              <p className="muted">Además de los insumos de cada producto que lleva: por ejemplo la bolsa, la caja o una salsa extra.</p>
+              <ul>
+                {draft.extras.map((extra: ComboExtraDraft) => {
+                  const item = inventory.find((i: InventoryItem) => i.id === extra.item_id);
+                  return (
+                    <li key={extra.item_id}>
+                      <div className="combo-line-name"><strong>{item?.name ?? 'Insumo'}</strong><small>cantidad en {item?.unit ?? 'su unidad'}</small></div>
+                      <NumberInput value={extra.quantity} decimals onChange={(raw: string) => setDraft({ ...draft, extras: draft.extras.map((x: ComboExtraDraft) => x.item_id === extra.item_id ? { ...x, quantity: raw } : x) })} placeholder="1" />
+                      <button className="icon-button" type="button" aria-label={`Quitar ${item?.name ?? 'insumo'}`} onClick={() => setDraft({ ...draft, extras: draft.extras.filter((x: ComboExtraDraft) => x.item_id !== extra.item_id) })}><Trash2 size={15} /></button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <ItemPicker items={inventory} value={extraPick} onChange={setExtraPick} label="Agregar insumo" />
+              <button className="outline-button" type="button" onClick={addExtra} disabled={!extraPick}><Plus size={15} /> Agregar insumo</button>
             </div>
 
             <label>
