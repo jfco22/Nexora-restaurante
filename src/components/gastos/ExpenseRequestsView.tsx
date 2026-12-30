@@ -3,8 +3,9 @@ import { Check, Send, X } from 'lucide-react';
 import { NumberInput } from '@/components/NumberInput';
 import { formatCurrency } from '@/lib/format';
 import { expenseCategories, expenseMethodLabels, type ExpenseCategory, type ExpenseMethod } from '@/lib/finance';
-import { fetchInventory, formatQuantity, type InventoryItem } from '@/lib/inventory';
+import { fetchInventory, formatQuantity, type InventoryItem, type InventoryUnit } from '@/lib/inventory';
 import { approveExpenseRequest, fetchExpenseRequests, rejectExpenseRequest, requestExpense, type ExpenseRequest } from '@/lib/expenseRequests';
+import { ItemPicker } from '@/components/gastos/ItemPicker';
 import '@/components/comidas/staff-meals.css';
 
 const bogotaDay = (): string => new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
@@ -31,8 +32,12 @@ export function ExpenseRequestsView({ canApprove }: { canApprove: boolean }) {
   const [toInventory, setToInventory] = useState(false);
   const [itemId, setItemId] = useState('');
   const [itemQty, setItemQty] = useState('');
+  // Insumo sugerido por quien pide el gasto (opcional)
+  const [affectsItem, setAffectsItem] = useState(false);
+  const [reqItemId, setReqItemId] = useState('');
+  const [reqQty, setReqQty] = useState('');
 
-  useEffect(() => { if (canApprove) void fetchInventory().then((snap) => setItems(snap.items)); }, [canApprove]);
+  useEffect(() => { void fetchInventory().then((snap) => setItems(snap.items)); }, []);
 
   const load = useCallback(async (): Promise<void> => {
     const result = await fetchExpenseRequests();
@@ -51,11 +56,13 @@ export function ExpenseRequestsView({ canApprove }: { canApprove: boolean }) {
   };
 
   const amountNumber = Number(amount.replace(/[^0-9]/g, ''));
-  const canSend = description.trim() !== '' && amountNumber > 0 && spentOn !== '' && !busy;
+  const reqQtyNumber = Number(reqQty.replace(',', '.'));
+  const itemOk = !affectsItem || (reqItemId !== '' && reqQtyNumber > 0);
+  const canSend = description.trim() !== '' && amountNumber > 0 && spentOn !== '' && itemOk && !busy;
 
   const submit = async (): Promise<void> => {
-    const ok = await run(() => requestExpense({ spentOn, category, description: description.trim(), amount: amountNumber, method, supplier: supplier.trim() }), 'Solicitud enviada. Un administrador la revisará.');
-    if (ok) { setDescription(''); setSupplier(''); setAmount(''); }
+    const ok = await run(() => requestExpense({ spentOn, category, description: description.trim(), amount: amountNumber, method, supplier: supplier.trim(), ...(affectsItem ? { itemId: reqItemId, quantity: reqQtyNumber } : {}) }), 'Solicitud enviada. Un administrador la revisará.');
+    if (ok) { setDescription(''); setSupplier(''); setAmount(''); setAffectsItem(false); setReqItemId(''); setReqQty(''); }
   };
 
   const pending = requests.filter((r: ExpenseRequest) => r.status === 'pending');
@@ -93,6 +100,19 @@ export function ExpenseRequestsView({ canApprove }: { canApprove: boolean }) {
           </label>
           <label>Fecha<input type="date" value={spentOn} max={bogotaDay()} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSpentOn(e.target.value)} /></label>
           <label>Proveedor o lugar (opcional)<input value={supplier} maxLength={120} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSupplier(e.target.value)} /></label>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input type="checkbox" checked={affectsItem} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setAffectsItem(e.target.checked); if (!e.target.checked) { setReqItemId(''); setReqQty(''); } }} />
+            Es una compra de un insumo del inventario
+          </label>
+          {affectsItem && (
+            <>
+              <ItemPicker items={items} value={reqItemId} onChange={setReqItemId} />
+              <label>Cantidad comprada{reqItemId ? ` (en ${items.find((it: InventoryItem) => it.id === reqItemId)?.unit ?? ''})` : ''}
+                <NumberInput value={reqQty} onChange={setReqQty} decimals />
+              </label>
+              <small className="muted">Es una sugerencia: el administrador la confirma al aprobar y recién ahí entra al inventario.</small>
+            </>
+          )}
           <button className="primary-button" type="button" disabled={!canSend} onClick={() => void submit()}><Send size={16} /> Enviar a aprobación</button>
         </section>
       )}
@@ -104,6 +124,7 @@ export function ExpenseRequestsView({ canApprove }: { canApprove: boolean }) {
             <header>
               <strong>{r.description} · {formatCurrency(r.amount_cop)}</strong>
               <small>{expenseCategories[r.category] ?? r.category} · {expenseMethodLabels[r.method] ?? r.method} · {r.spent_on}{r.supplier ? ` · ${r.supplier}` : ''} · pidió {r.requested_by_name} ({when(r.requested_at)})</small>
+              {r.suggested_item_name && <small>Sugiere insumo: <strong>{r.suggested_item_name}</strong> · {formatQuantity(Number(r.suggested_quantity ?? 0), (r.suggested_unit ?? 'unidad') as InventoryUnit)}</small>}
             </header>
             {canApprove && approving === r.id && (
               <div className="meal-actions" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
@@ -115,12 +136,7 @@ export function ExpenseRequestsView({ canApprove }: { canApprove: boolean }) {
                 </label>
                 {toInventory && (
                   <>
-                    <label>Insumo
-                      <select value={itemId} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setItemId(e.target.value)}>
-                        <option value="">Escoger insumo...</option>
-                        {items.map((it: InventoryItem) => <option key={it.id} value={it.id}>{it.name} ({it.unit})</option>)}
-                      </select>
-                    </label>
+                    <ItemPicker items={items} value={itemId} onChange={setItemId} />
                     <label>Cantidad comprada{itemId ? ` (en ${items.find((it: InventoryItem) => it.id === itemId)?.unit ?? ''})` : ''}
                       <NumberInput value={itemQty} onChange={setItemQty} decimals />
                     </label>
@@ -143,7 +159,7 @@ export function ExpenseRequestsView({ canApprove }: { canApprove: boolean }) {
               </div>
             ) : (
               <div className="meal-actions">
-                <button className="primary-button" type="button" disabled={busy} onClick={() => { setApproving(approving === r.id ? null : r.id); setToInventory(false); setItemId(''); setItemQty(''); }}><Check size={16} /> Aprobar</button>
+                <button className="primary-button" type="button" disabled={busy} onClick={() => { setApproving(approving === r.id ? null : r.id); const hasSuggestion = Boolean(r.suggested_item_id); setToInventory(hasSuggestion); setItemId(r.suggested_item_id ?? ''); setItemQty(r.suggested_quantity ? String(r.suggested_quantity) : ''); }}><Check size={16} /> Aprobar</button>
                 <button className="outline-button" type="button" disabled={busy} onClick={() => { setRejecting(r.id); setReason(''); }}><X size={16} /> Rechazar</button>
               </div>
             ))}
