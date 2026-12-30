@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import '@/components/finanzas/finance.css';
 import '@/components/finanzas/costs.css';
 import { formatCurrency } from '@/lib/format';
+import { fetchManagement, type ManagementReport } from '@/lib/finance';
 import { currentBreakdown, defaultPricingRules, fetchProductCosts, ingredientShare, suggestPrice, type PricingRules, type ProductCost } from '@/lib/productCosts';
 
 const RULES_KEY = 'nexora.pricingRules';
@@ -11,6 +12,8 @@ const loadRules = (): PricingRules => {
     return saved ? { ...defaultPricingRules, ...saved } : defaultPricingRules;
   } catch { return defaultPricingRules; }
 };
+const bogotaToday = (): string => new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
+const monthName = (iso: string): string => new Date(`${iso.slice(0, 7)}-15T12:00:00`).toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
 const pct = (value: number): string => `${value.toLocaleString('es-CO', { maximumFractionDigits: 1 })} %`;
 
 type Sort = 'categoria' | 'costo_alto' | 'margen_bajo';
@@ -29,6 +32,23 @@ export function CostsView() {
   };
   useEffect(() => { try { window.localStorage.setItem(RULES_KEY, JSON.stringify(rules)); } catch { /* sin almacenamiento: se usan los valores de esta sesión */ } }, [rules]);
   const share = ingredientShare(rules);
+
+  // Gastos operativos reales: (gastos operativos + nómina) ÷ ventas, con los datos del reporte gerencial.
+  const [realFrom, setRealFrom] = useState('2026-08-01');
+  const [realTo, setRealTo] = useState(bogotaToday);
+  const [real, setReal] = useState<ManagementReport | null>(null);
+  const [realBusy, setRealBusy] = useState(false);
+  const [realError, setRealError] = useState<string | null>(null);
+  const calculateReal = async (): Promise<void> => {
+    setRealBusy(true); setRealError(null);
+    const result = await fetchManagement(realFrom, realTo);
+    setRealBusy(false);
+    if (result.error || !result.data) { setRealError(result.error ?? 'No hay datos para ese rango.'); return; }
+    setReal(result.data);
+  };
+  const realTotals = real ? real.by_month.reduce((acc, m) => ({ sales: acc.sales + Number(m.sales), cogs: acc.cogs + Number(m.cogs), opex: acc.opex + Number(m.opex), payroll: acc.payroll + Number(m.payroll) }), { sales: 0, cogs: 0, opex: 0, payroll: 0 }) : null;
+  const realOpexPct = realTotals && realTotals.sales > 0 ? ((realTotals.opex + realTotals.payroll) / realTotals.sales) * 100 : null;
+  const realCogsPct = realTotals && realTotals.sales > 0 ? (realTotals.cogs / realTotals.sales) * 100 : null;
 
   useEffect(() => {
     void fetchProductCosts().then(({ data, error: failure }) => { setRows(data); setError(failure); setLoading(false); });
@@ -68,6 +88,36 @@ export function CostsView() {
           <label>Ganancia neta que quieres (%)<input inputMode="decimal" value={rules.profitPct} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setRule('profitPct', event.target.value)} /></label>
           <label>Impoconsumo (%)<input inputMode="decimal" value={rules.taxPct} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setRule('taxPct', event.target.value)} /></label>
           <label className="combo-check"><input type="checkbox" checked={rules.roundTo100} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setRules({ ...rules, roundTo100: event.target.checked })} /> Redondear hacia arriba a $100</label>
+        </div>
+        <div className="costs-real">
+          <h3>Calcular los gastos con mis datos reales</h3>
+          <p className="muted">Gastos operativos reales = (gastos operativos + nómina) ÷ ventas, según el reporte gerencial. No incluye costo de insumos ni inversión (adecuaciones y activos fijos).</p>
+          <div className="fin-controls">
+            <label>Desde<input type="date" value={realFrom} max={realTo} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setRealFrom(event.target.value)} /></label>
+            <label>Hasta<input type="date" value={realTo} min={realFrom} max={bogotaToday()} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setRealTo(event.target.value)} /></label>
+            <button type="button" className="outline-button" disabled={realBusy || realFrom === '' || realTo === '' || realFrom > realTo} onClick={() => void calculateReal()}>{realBusy ? 'Calculando...' : 'Calcular'}</button>
+          </div>
+          {realError && <p className="auth-feedback error" role="alert">{realError}</p>}
+          {real && realTotals && (realOpexPct === null
+            ? <p className="muted">No hay ventas en ese rango.</p>
+            : (
+              <>
+                <div className="fin-cards">
+                  <div className="fin-card"><span>Ventas</span><strong>{formatCurrency(Math.round(realTotals.sales))}</strong></div>
+                  <div className="fin-card"><span>Gastos operativos</span><strong>{formatCurrency(Math.round(realTotals.opex))}</strong></div>
+                  <div className="fin-card"><span>Nómina</span><strong>{formatCurrency(Math.round(realTotals.payroll))}</strong></div>
+                  <div className="fin-card"><span>Gastos reales / ventas</span><strong>{pct(realOpexPct)}</strong><small>costo de insumos hoy: {pct(realCogsPct ?? 0)}</small></div>
+                </div>
+                <table className="costs-table">
+                  <thead><tr><th>Mes</th><th className="num">Ventas</th><th className="num">Gastos op.</th><th className="num">Nómina</th><th className="num">Gastos %</th></tr></thead>
+                  <tbody>{real.by_month.map((m) => (
+                    <tr key={m.month}><td>{monthName(m.month)}</td><td className="num">{formatCurrency(Math.round(Number(m.sales)))}</td><td className="num">{formatCurrency(Math.round(Number(m.opex)))}</td><td className="num">{formatCurrency(Math.round(Number(m.payroll)))}</td><td className="num">{Number(m.sales) > 0 ? pct(((Number(m.opex) + Number(m.payroll)) / Number(m.sales)) * 100) : '—'}</td></tr>
+                  ))}</tbody>
+                </table>
+                <button type="button" className="primary-button" onClick={() => setRule('opexPct', String(Math.round(realOpexPct * 10) / 10))}>Usar {pct(realOpexPct)} como gastos operativos</button>
+                <p className="fin-note">Si todavía no cargaste arriendo y servicios en la app, o hay meses a medias, el porcentaje real sale más bajo de lo que es. Revisa que los meses estén completos.</p>
+              </>
+            ))}
         </div>
         {share === null
           ? <p className="auth-feedback error" role="alert">Gastos + ganancia deben sumar menos de 100 %: así no queda nada para los insumos.</p>
