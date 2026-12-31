@@ -26,6 +26,9 @@
 .sale-head .meta { color: #68756d; font-size: .82rem; }
 .sale-head .tag { padding: 2px 8px; border-radius: 999px; background: #f0f3ef; font-size: .74rem; font-weight: 600; }
 .sale-head .tag.offline { background: #fff3d6; color: #7a5200; }
+.sale-head .tag.pay-cash { background: #dff3e6; color: #14532d; }
+.sale-head .tag.pay-bre_b { background: #e9e2ff; color: #3f1f9e; }
+.sale-head .tag.pay-card { background: #dcecff; color: #1e4a8a; }
 .sale-body { padding: 4px 14px 12px 14px; border-top: 1px solid #f0f3ef; font-size: .86rem; }
 .sale-body ul { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
 .sale-body li { display: flex; justify-content: space-between; gap: 12px; }
@@ -33,7 +36,7 @@
 .fin-form label { display: grid; gap: 4px; font-size: .82rem; color: #4a5750; font-weight: 600; }
 .fin-form input, .fin-form select { padding: 10px 12px; border: 1px solid #e0e5df; border-radius: 10px; font: inherit; }
 .fin-note { color: #68756d; font-size: .85rem; margin: 6px 0 14px; }
-@media (max-width: 720px) { .sale-head { grid-template-columns: 52px 1fr auto; } .sale-head .meta, .sale-head .tag { display: none; } }
+@media (max-width: 720px) { .sale-head { grid-template-columns: 48px 1fr auto auto; } .sale-head .meta { display: none; } }
 
 .sale-edit { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding: 12px; border-radius: 12px; background: #f3f6f3; }
 .sale-edit label { display: flex; flex-direction: column; gap: 6px; font-size: .76rem; font-weight: 600; color: #4e5b52; }
