@@ -136,7 +136,7 @@ export function SalesView({ initialMode = 'dia' }: { initialMode?: Mode }) {
                     <span className="meta">
                       {sale.table_name ?? orderTypeLabels[sale.order_type] ?? sale.order_type}{sale.guest_name ? ` · ${sale.guest_name}` : ''} · {sale.cashier_name}
                     </span>
-                    <span className="tag">{methodLabels[sale.method] ?? sale.method}{sale.was_offline && <> <WifiOff size={11} aria-label="Sin internet" /></>}</span>
+                    <span className={`tag pay-${sale.method}`}>{methodLabels[sale.method] ?? sale.method}{sale.was_offline && <> <WifiOff size={11} aria-label="Sin internet" /></>}</span>
                     <strong>{formatCurrency(sale.amount_cop)}</strong>
                   </button>
                   {open.has(sale.payment_id) && (
